@@ -3,8 +3,10 @@ package com.example.features.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.audio.SoundFeedbackManager
+import com.example.core.i18n.AppLanguage
 import com.example.shared.model.AppSettings
 import com.example.shared.model.GameConstants
+import com.example.shared.repository.HubRepository
 import com.example.shared.repository.SettingsRepository
 import com.example.shared.repository.WalletRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     walletRepository: WalletRepository,
+    private val hubRepository: HubRepository,
     private val soundManager: SoundFeedbackManager,
 ) : ViewModel() {
 
@@ -29,8 +32,8 @@ class SettingsViewModel(
     val gamesWon: StateFlow<Int> = walletRepository.gamesWon
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    private val _resetMessage = MutableStateFlow<String?>(null)
-    val resetMessage: StateFlow<String?> = _resetMessage.asStateFlow()
+    private val _statusMessage = MutableStateFlow<Pair<String, String>?>(null)
+    val statusMessage: StateFlow<Pair<String, String>?> = _statusMessage.asStateFlow()
 
     fun toggleSound(enabled: Boolean) {
         viewModelScope.launch {
@@ -41,9 +44,7 @@ class SettingsViewModel(
 
     fun toggleMusic(enabled: Boolean) {
         soundManager.playTap()
-        viewModelScope.launch {
-            settingsRepository.setMusicEnabled(enabled)
-        }
+        viewModelScope.launch { settingsRepository.setMusicEnabled(enabled) }
     }
 
     fun toggleVibration(enabled: Boolean) {
@@ -53,15 +54,56 @@ class SettingsViewModel(
         }
     }
 
-    fun resetProgress() {
+    fun toggleAnimations(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setAnimationsEnabled(enabled) }
+    }
+
+    fun setLanguage(lang: AppLanguage) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setLanguage(lang) }
+    }
+
+    fun toggleQuizTimer(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setQuizTimerEnabled(enabled) }
+    }
+
+    fun setQuizQuestionCount(count: Int) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setQuizQuestionCount(count) }
+    }
+
+    fun toggleWordTimer(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setWordTimerEnabled(enabled) }
+    }
+
+    suspend fun exportBackup(): String = hubRepository.exportBackupJson()
+
+    fun importBackup(json: String) {
         viewModelScope.launch {
-            settingsRepository.resetAllProgress()
-            soundManager.playTap()
-            _resetMessage.value = "সব অগ্রগতি সফলভাবে মুছে ফেলা হয়েছে।"
+            val ok = hubRepository.importBackupJson(json)
+            if (ok) {
+                soundManager.playVictory()
+                _statusMessage.value = "ব্যাকআপ সফলভাবে রিস্টোর হয়েছে!" to "Backup restored safely with checksum verified!"
+            } else {
+                soundManager.playWrong()
+                _statusMessage.value = "অবৈধ বা পরিবর্তিত ব্যাকআপ ডেটা।" to "Invalid or corrupted backup data (checksum mismatch)."
+            }
         }
     }
 
-    fun clearResetMessage() {
-        _resetMessage.value = null
+    fun resetProgress() {
+        viewModelScope.launch {
+            settingsRepository.resetAllProgress()
+            hubRepository.refresh()
+            soundManager.playTap()
+            _statusMessage.value = "সব অগ্রগতি সফলভাবে মুছে ফেলা হয়েছে।" to "All progress has been reset."
+        }
+    }
+
+    fun clearStatusMessage() {
+        _statusMessage.value = null
     }
 }

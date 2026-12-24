@@ -12,9 +12,9 @@
     <string name="ludo_title">লুডু খেলা</string>
     <string name="ludo_subtitle">পাশা ঘোরান, গুটি চালুন, জিতে নিন!</string>
     <string name="quiz_title">কুইজ</string>
-    <string name="quiz_subtitle">৪ বিভাগে ১০ প্রশ্ন</string>
+    <string name="quiz_subtitle">৪ বিভাগ + আনলিমিটেড</string>
     <string name="word_title">শব্দ ধাঁধা</string>
-    <string name="word_subtitle">৫০টি বাংলা ধাঁধা</string>
+    <string name="word_subtitle">৫০টি ধাঁধা + আনলিমিটেড</string>
     <string name="daily_puzzle">আজকের ধাঁধা</string>
     <string name="back_cd">পিছনে যান</string>
     <string name="settings_cd">সেটিংস খুলুন</string>

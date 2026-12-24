@@ -14,15 +14,11 @@ class FairRandomDiceRoller(
 
 /**
  * Pure, stateless, deterministic Ludo rules engine.
- * Implements all requested rules:
- * - 2-4 players (pass-and-play or vs computer)
- * - Quick mode (2 tokens) or Classic (4 tokens)
- * - Need 6 to leave base; rolling 6 gives extra turn
- * - Three consecutive 6s cancel the third roll and pass the turn
- * - Exact number required to reach home center (56); reaching home grants extra turn
- * - Capturing an opponent token outside safe squares sends it back to base and grants extra turn
- * - Highlighting legal movable tokens
- * - Fair random dice for all players
+ * Upgraded with:
+ * - Compulsory token entry: whenever a player has any token remaining at base (including captured tokens)
+ *   and rolls a 6, entering a base token is mandatory and must be selected manually.
+ * - Short Ludo level-based win target support (`targetFinishesOverride`).
+ * - Capture & move global square tracking for stationary-board burst animations.
  */
 object LudoEngine {
 
@@ -65,8 +61,19 @@ object LudoEngine {
         )
     }
 
+    /**
+     * Compulsory Token Entry rule:
+     * On a roll of 6, if ANY token is still in base (including tokens captured back to base),
+     * ONLY base tokens are legal to select. The player cannot skip entering a token.
+     */
     fun getLegalTokenIds(player: LudoPlayer, dice: Int): List<Int> {
         if (dice !in 1..6) return emptyList()
+        if (dice == 6) {
+            val baseTokens = player.tokens.filter { it.isInBase }
+            if (baseTokens.isNotEmpty()) {
+                return baseTokens.map { it.id }
+            }
+        }
         return player.tokens.filter { token ->
             when {
                 token.isFinished -> false
@@ -76,6 +83,10 @@ object LudoEngine {
         }.map { it.id }
     }
 
+    fun isCompulsoryEntry(player: LudoPlayer, dice: Int): Boolean {
+        return dice == 6 && player.tokens.any { it.isInBase }
+    }
+
     fun rollDice(state: LudoGameState, rolledValue: Int): LudoGameState {
         if (state.phase != TurnPhase.WAITING_FOR_ROLL) return state
         require(rolledValue in 1..6) { "Dice value must be 1..6" }
@@ -83,9 +94,9 @@ object LudoEngine {
         val player = state.currentPlayer
         val nonce = state.lastEvent.nonce + 1
 
-        // Rule: Three 6s in a row cancels the third and ends the turn immediately!
+        // Rule: Three 6s in a row cancels the third and ends the turn immediately.
         if (rolledValue == 6 && state.consecutiveSixes >= 2) {
-            val nextIdx = findNextActivePlayerIndex(state.players, state.currentPlayerIndex)
+            val nextIdx = findNextActivePlayerIndex(state.players, state.currentPlayerIndex, state.config)
             val nextPlayer = state.players[nextIdx]
             return state.copy(
                 diceValue = 6,
@@ -93,6 +104,7 @@ object LudoEngine {
                 currentPlayerIndex = nextIdx,
                 phase = TurnPhase.WAITING_FOR_ROLL,
                 legalTokenIds = emptyList(),
+                compulsoryEntryRequired = false,
                 turnNumber = state.turnNumber + 1,
                 lastEvent = LudoEvent(
                     type = LudoEventType.TRIPLE_SIX_CANCELLED,
@@ -105,15 +117,16 @@ object LudoEngine {
 
         val newSixStreak = if (rolledValue == 6) state.consecutiveSixes + 1 else 0
         val legalIds = getLegalTokenIds(player, rolledValue)
+        val compulsory = isCompulsoryEntry(player, rolledValue)
 
         if (legalIds.isEmpty()) {
-            // If player rolled a 1st/2nd 6 with no legal move, grant extra turn; otherwise pass turn.
             return if (rolledValue == 6) {
                 state.copy(
                     diceValue = rolledValue,
                     consecutiveSixes = newSixStreak,
                     phase = TurnPhase.WAITING_FOR_ROLL,
                     legalTokenIds = emptyList(),
+                    compulsoryEntryRequired = false,
                     lastEvent = LudoEvent(
                         type = LudoEventType.EXTRA_TURN_SIX,
                         message = "${player.name} ৬ পেয়েছেন, চাল নেই — আবার ঘোরান!",
@@ -122,7 +135,7 @@ object LudoEngine {
                     ),
                 )
             } else {
-                val nextIdx = findNextActivePlayerIndex(state.players, state.currentPlayerIndex)
+                val nextIdx = findNextActivePlayerIndex(state.players, state.currentPlayerIndex, state.config)
                 val nextPlayer = state.players[nextIdx]
                 val msg = if (player.tokens.all { it.isInBase || it.isFinished }) {
                     "${player.name}: বের হতে ৬ দরকার — ${nextPlayer.name}-এর পালা"
@@ -135,6 +148,7 @@ object LudoEngine {
                     currentPlayerIndex = nextIdx,
                     phase = TurnPhase.WAITING_FOR_ROLL,
                     legalTokenIds = emptyList(),
+                    compulsoryEntryRequired = false,
                     turnNumber = state.turnNumber + 1,
                     lastEvent = LudoEvent(
                         type = if (player.tokens.all { it.isInBase || it.isFinished }) {
@@ -155,12 +169,15 @@ object LudoEngine {
             consecutiveSixes = newSixStreak,
             phase = TurnPhase.WAITING_FOR_MOVE,
             legalTokenIds = legalIds,
+            compulsoryEntryRequired = compulsory,
             lastEvent = LudoEvent(
-                type = if (rolledValue == 6) LudoEventType.EXTRA_TURN_SIX else LudoEventType.NONE,
-                message = if (legalIds.size == 1) {
-                    "${player.name} ${toBanglaDigit(rolledValue)} পেয়েছেন"
-                } else {
-                    "${player.name} ${toBanglaDigit(rolledValue)} পেয়েছেন — একটি গুটি বেছে নিন"
+                type = if (compulsory) LudoEventType.COMPULSORY_ENTRY
+                else if (rolledValue == 6) LudoEventType.EXTRA_TURN_SIX
+                else LudoEventType.NONE,
+                message = when {
+                    compulsory -> "${player.name}: ৬ পড়েছে! বেস থেকে একটি গুটি নিজেই বের করুন"
+                    legalIds.size == 1 -> "${player.name} ${toBanglaDigit(rolledValue)} পেয়েছেন"
+                    else -> "${player.name} ${toBanglaDigit(rolledValue)} পেয়েছেন — একটি গুটি বেছে নিন"
                 },
                 actor = player.color,
                 nonce = nonce,
@@ -177,14 +194,17 @@ object LudoEngine {
         val player = state.players[playerIndex]
         val token = player.tokens.firstOrNull { it.id == tokenId } ?: return state
 
+        // Safety check: enforce compulsory entry even if moveToken is called directly
+        if (state.compulsoryEntryRequired && !token.isInBase) return state
+
         val oldSteps = token.steps
         val newSteps = if (token.isInBase) 0 else token.steps + dice
         val movedToken = token.copy(steps = newSteps)
 
         val updatedPlayers = state.players.toMutableList()
         var capturedColor: LudoColor? = null
+        var capturedGlobalIdx: Int? = null
 
-        // Check capture on main track if NOT a safe square
         val newGlobalIdx = movedToken.globalTrackIndex()
         if (newGlobalIdx != null && !LudoBoardGeometry.isSafeGlobalIndex(newGlobalIdx)) {
             for (i in updatedPlayers.indices) {
@@ -193,6 +213,7 @@ object LudoEngine {
                 val oppTokens = opp.tokens.map { oppToken ->
                     if (oppToken.globalTrackIndex() == newGlobalIdx) {
                         capturedColor = opp.color
+                        capturedGlobalIdx = newGlobalIdx
                         oppToken.copy(steps = LudoToken.BASE_STEP)
                     } else {
                         oppToken
@@ -204,14 +225,16 @@ object LudoEngine {
             }
         }
 
-        // Update current player's moved token
-        var updatedCurrentTokens = player.tokens.map { if (it.id == tokenId) movedToken else it }
+        val updatedCurrentTokens = player.tokens.map { if (it.id == tokenId) movedToken else it }
         val reachedHome = movedToken.isFinished
         val newWinnerOrder = state.winnerOrder.toMutableList()
         var updatedCurrent = player.copy(tokens = updatedCurrentTokens)
         var justFinishedAll = false
 
-        if (updatedCurrent.hasWon && updatedCurrent.color !in newWinnerOrder) {
+        val requiredFinishes = state.config.targetFinishesOverride ?: updatedCurrent.tokens.size
+        val hasMetGoal = updatedCurrent.finishedCount >= requiredFinishes
+
+        if (hasMetGoal && updatedCurrent.color !in newWinnerOrder) {
             newWinnerOrder.add(updatedCurrent.color)
             updatedCurrent = updatedCurrent.copy(finishRank = newWinnerOrder.size)
             justFinishedAll = true
@@ -220,11 +243,12 @@ object LudoEngine {
 
         val nonce = state.lastEvent.nonce + 1
 
-        // Check game over (only 1 player left unfinished)
-        val remainingPlayers = updatedPlayers.count { !it.hasWon }
-        if (remainingPlayers <= 1) {
+        // Short Ludo ends immediately once ANY player hits the objective; regular ends when <=1 unfinished
+        val isShortFinish = state.config.isShortLevel && justFinishedAll
+        val remainingPlayers = updatedPlayers.count { it.finishRank == null }
+        if (isShortFinish || remainingPlayers <= 1) {
             updatedPlayers.forEachIndexed { idx, p ->
-                if (!p.hasWon && p.color !in newWinnerOrder) {
+                if (p.color !in newWinnerOrder) {
                     newWinnerOrder.add(p.color)
                     updatedPlayers[idx] = p.copy(finishRank = newWinnerOrder.size)
                 }
@@ -234,12 +258,16 @@ object LudoEngine {
                 players = updatedPlayers,
                 phase = TurnPhase.GAME_OVER,
                 legalTokenIds = emptyList(),
+                compulsoryEntryRequired = false,
                 winnerOrder = newWinnerOrder,
                 consecutiveSixes = 0,
                 lastEvent = LudoEvent(
                     type = LudoEventType.GAME_WON,
                     message = "অভিনন্দন! ${winner.name} বিজয়ী হয়েছেন!",
                     actor = winner.color,
+                    capturedColor = capturedColor,
+                    capturedGlobalIndex = capturedGlobalIdx,
+                    movedGlobalIndex = newGlobalIdx,
                     nonce = nonce,
                 ),
             )
@@ -251,7 +279,7 @@ object LudoEngine {
         val nextIdx = if (gotExtraTurn) {
             playerIndex
         } else {
-            findNextActivePlayerIndex(updatedPlayers, playerIndex)
+            findNextActivePlayerIndex(updatedPlayers, playerIndex, state.config)
         }
         val nextPlayer = updatedPlayers[nextIdx]
 
@@ -259,7 +287,7 @@ object LudoEngine {
             justFinishedAll -> LudoEventType.PLAYER_FINISHED to "${player.name} খেলা শেষ করেছেন (${toBanglaDigit(updatedCurrent.finishRank ?: 1)}ম)! এখন ${nextPlayer.name}-এর পালা"
             capturedColor != null -> LudoEventType.CAPTURED to "কাটা! ${player.name} ${capturedColor!!.displayName}-এর গুটি কেটে বাড়তি চাল পেলেন!"
             reachedHome -> LudoEventType.REACHED_HOME to "দারুণ! ${player.name}-এর গুটি ঘরে পৌঁছেছে — বাড়তি চাল!"
-            oldSteps == LudoToken.BASE_STEP -> LudoEventType.LEFT_BASE to "${player.name}-এর গুটি ঘরে নেমেছে — বাড়তি চাল!"
+            oldSteps == LudoToken.BASE_STEP -> LudoEventType.LEFT_BASE to "${player.name}-এর গুটি মাঠে নেমেছে — বাড়তি চাল!"
             rolledSix -> LudoEventType.EXTRA_TURN_SIX to "${player.name} ৬ পেয়েছেন — আবার চালুন!"
             else -> LudoEventType.MOVED to "${nextPlayer.name}-এর পালা — পাশা ঘোরান!"
         }
@@ -269,6 +297,7 @@ object LudoEngine {
             currentPlayerIndex = nextIdx,
             phase = TurnPhase.WAITING_FOR_ROLL,
             legalTokenIds = emptyList(),
+            compulsoryEntryRequired = false,
             winnerOrder = newWinnerOrder,
             consecutiveSixes = if (gotExtraTurn && rolledSix) state.consecutiveSixes else 0,
             turnNumber = if (gotExtraTurn) state.turnNumber else state.turnNumber + 1,
@@ -277,15 +306,23 @@ object LudoEngine {
                 message = eventMessage,
                 actor = player.color,
                 capturedColor = capturedColor,
+                capturedGlobalIndex = capturedGlobalIdx,
+                movedGlobalIndex = newGlobalIdx,
                 nonce = nonce,
             ),
         )
     }
 
-    private fun findNextActivePlayerIndex(players: List<LudoPlayer>, currentIndex: Int): Int {
+    private fun findNextActivePlayerIndex(
+        players: List<LudoPlayer>,
+        currentIndex: Int,
+        config: LudoConfig,
+    ): Int {
         for (offset in 1..players.size) {
             val candidate = (currentIndex + offset) % players.size
-            if (!players[candidate].hasWon) return candidate
+            val p = players[candidate]
+            val goal = config.targetFinishesOverride ?: p.tokens.size
+            if (p.finishedCount < goal && p.finishRank == null) return candidate
         }
         return currentIndex
     }

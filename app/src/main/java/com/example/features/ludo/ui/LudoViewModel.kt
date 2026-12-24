@@ -8,15 +8,17 @@ import com.example.features.ludo.domain.BotDifficulty
 import com.example.features.ludo.domain.DiceRoller
 import com.example.features.ludo.domain.FairRandomDiceRoller
 import com.example.features.ludo.domain.LudoAi
-import com.example.features.ludo.domain.LudoColor
 import com.example.features.ludo.domain.LudoConfig
 import com.example.features.ludo.domain.LudoEngine
 import com.example.features.ludo.domain.LudoEventType
 import com.example.features.ludo.domain.LudoGameState
 import com.example.features.ludo.domain.LudoMode
 import com.example.features.ludo.domain.PlayerKind
+import com.example.features.ludo.domain.ShortLudoLevel
+import com.example.features.ludo.domain.ShortLudoLevels
 import com.example.features.ludo.domain.TurnPhase
 import com.example.shared.model.GameConstants
+import com.example.shared.repository.HubRepository
 import com.example.shared.repository.WalletRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,6 +32,7 @@ import kotlinx.coroutines.launch
 class LudoViewModel(
     private val repository: LudoRepository,
     private val walletRepository: WalletRepository,
+    private val hubRepository: HubRepository,
     private val soundManager: SoundFeedbackManager,
     private val diceRoller: DiceRoller = FairRandomDiceRoller(),
 ) : ViewModel() {
@@ -55,6 +58,9 @@ class LudoViewModel(
     val hasSavedGame: StateFlow<Boolean> = repository.hasSavedGame
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val completedShortLevels: StateFlow<Set<Int>> = repository.completedShortLevels
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     val coins: StateFlow<Int> = walletRepository.coins
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GameConstants.INITIAL_COINS)
 
@@ -62,17 +68,17 @@ class LudoViewModel(
 
     fun setMode(mode: LudoMode) {
         soundManager.playTap()
-        _config.value = _config.value.copy(mode = mode)
+        _config.value = _config.value.copy(mode = mode, shortLevelNumber = null, targetFinishesOverride = null)
     }
 
     fun setPlayerCount(count: Int) {
         soundManager.playTap()
-        _config.value = _config.value.copy(playerCount = count.coerceIn(2, 4))
+        _config.value = _config.value.copy(playerCount = count.coerceIn(2, 4), shortLevelNumber = null, targetFinishesOverride = null)
     }
 
     fun setQuickMode(quick: Boolean) {
         soundManager.playTap()
-        _config.value = _config.value.copy(quickMode = quick)
+        _config.value = _config.value.copy(quickMode = quick, shortLevelNumber = null, targetFinishesOverride = null)
     }
 
     fun setBotDifficulty(difficulty: BotDifficulty) {
@@ -84,7 +90,29 @@ class LudoViewModel(
         botJob?.cancel()
         soundManager.playTap()
         _lastCoinReward.value = 0
-        val newState = LudoEngine.createNewGame(_config.value)
+        val cleanCfg = _config.value.copy(shortLevelNumber = null, targetFinishesOverride = null)
+        _config.value = cleanCfg
+        val newState = LudoEngine.createNewGame(cleanCfg)
+        _gameState.value = newState
+        _displayDice.value = 1
+        viewModelScope.launch { repository.saveGame(newState) }
+        scheduleBotIfNeeded()
+    }
+
+    fun startShortLevel(level: ShortLudoLevel) {
+        botJob?.cancel()
+        soundManager.playTap()
+        _lastCoinReward.value = 0
+        val cfg = LudoConfig(
+            mode = LudoMode.VS_BOT,
+            playerCount = level.playerCount,
+            quickMode = true,
+            botDifficulty = level.botDifficulty,
+            shortLevelNumber = level.levelNumber,
+            targetFinishesOverride = level.targetFinishes,
+        )
+        _config.value = cfg
+        val newState = LudoEngine.createNewGame(cfg)
         _gameState.value = newState
         _displayDice.value = 1
         viewModelScope.launch { repository.saveGame(newState) }
@@ -124,10 +152,9 @@ class LudoViewModel(
         viewModelScope.launch {
             _isRolling.value = true
             soundManager.playDiceRoll()
-            // Animated tumbling dice frames before settling on fair random roll
             repeat(7) {
                 _displayDice.value = diceRoller.roll()
-                delay(55L)
+                delay(52L)
             }
             val finalValue = diceRoller.roll()
             _displayDice.value = finalValue
@@ -140,8 +167,12 @@ class LudoViewModel(
             }
             repository.saveGame(next)
 
-            // Auto-move if only ONE legal move exists (for both human & bot!)
-            if (next.phase == TurnPhase.WAITING_FOR_MOVE && next.legalTokenIds.size == 1) {
+            // CRITICAL RULE: NEVER auto-move when compulsory token entry is required (human must select manually!)
+            val shouldAutoMove = next.phase == TurnPhase.WAITING_FOR_MOVE &&
+                next.legalTokenIds.size == 1 &&
+                !(next.compulsoryEntryRequired && next.currentPlayer.kind == PlayerKind.HUMAN)
+
+            if (shouldAutoMove) {
                 delay(320L)
                 performMove(next.legalTokenIds.first())
             } else {
@@ -172,7 +203,7 @@ class LudoViewModel(
                 LudoEventType.REACHED_HOME, LudoEventType.PLAYER_FINISHED -> soundManager.playCorrect()
                 LudoEventType.GAME_WON -> {
                     soundManager.playVictory()
-                    claimWinRewardIfEligible(next)
+                    claimWinRewardAndStats(next)
                 }
                 else -> Unit
             }
@@ -182,21 +213,44 @@ class LudoViewModel(
         }
     }
 
-    private suspend fun claimWinRewardIfEligible(state: LudoGameState) {
+    private suspend fun claimWinRewardAndStats(state: LudoGameState) {
         if (state.rewardClaimed) return
         val winnerColor = state.winnerOrder.firstOrNull() ?: return
         val winner = state.players.firstOrNull { it.color == winnerColor } ?: return
-        val shouldReward = state.config.mode == LudoMode.PASS_AND_PLAY || winner.kind == PlayerKind.HUMAN
-        val reward = if (shouldReward) {
-            if (state.config.quickMode) GameConstants.LUDO_WIN_REWARD_QUICK else GameConstants.LUDO_WIN_REWARD_CLASSIC
-        } else {
-            15 // Small participation bonus in vs-bot mode
+        val humanWon = state.config.mode == LudoMode.PASS_AND_PLAY || winner.kind == PlayerKind.HUMAN
+        val shortLvl = state.config.shortLevelNumber?.let { num -> ShortLudoLevels.all.firstOrNull { it.levelNumber == num } }
+
+        val reward = when {
+            shortLvl != null && humanWon -> shortLvl.coinReward
+            shortLvl != null -> 12
+            humanWon && state.config.quickMode -> GameConstants.LUDO_WIN_REWARD_QUICK
+            humanWon -> GameConstants.LUDO_WIN_REWARD_CLASSIC
+            else -> 15
+        }
+        var unlockedShortLevel = false
+        if (shortLvl != null && humanWon) {
+            repository.markShortLevelCompleted(shortLvl.levelNumber)
+            unlockedShortLevel = true
         }
         _lastCoinReward.value = reward
-        walletRepository.addCoins(reward)
-        if (shouldReward) {
+        hubRepository.earnCoins(
+            amount = reward,
+            sourceBn = if (shortLvl != null) "শর্ট লুডু লেভেল ${shortLvl.levelNumber}" else "লুডু ম্যাচ জয়",
+            sourceEn = if (shortLvl != null) "Short Ludo Level ${shortLvl.levelNumber}" else "Ludo Match Reward",
+        )
+        if (humanWon) {
             walletRepository.incrementGamesWon()
         }
+        hubRepository.recordGameResult(
+            game = "LUDO",
+            won = humanWon,
+            scoreValue = reward,
+            summaryBn = if (shortLvl != null) "শর্ট লুডু লেভেল ${shortLvl.levelNumber} — ${if (humanWon) "জয়" else "পরাজয়"}"
+            else "লুডু (${state.config.playerCount} জন) — ${if (humanWon) "জয়" else "পরাজয়"}",
+            summaryEn = if (shortLvl != null) "Short Ludo Lv.${shortLvl.levelNumber} — ${if (humanWon) "Win" else "Loss"}"
+            else "Ludo (${state.config.playerCount}P) — ${if (humanWon) "Win" else "Loss"}",
+            levelsDelta = if (unlockedShortLevel) 1 else 0,
+        )
         _gameState.value = state.copy(rewardClaimed = true)
     }
 
@@ -206,14 +260,14 @@ class LudoViewModel(
         if (state.isGameOver || state.currentPlayer.kind != PlayerKind.BOT) return
 
         botJob = viewModelScope.launch {
-            delay(560L)
+            delay(540L)
             val latest = _gameState.value ?: return@launch
             if (latest.isGameOver || latest.currentPlayer.kind != PlayerKind.BOT) return@launch
             when (latest.phase) {
                 TurnPhase.WAITING_FOR_ROLL -> performRoll()
                 TurnPhase.WAITING_FOR_MOVE -> {
                     val chosen = LudoAi.chooseToken(latest)
-                    delay(280L)
+                    delay(260L)
                     performMove(chosen)
                 }
                 TurnPhase.GAME_OVER -> Unit

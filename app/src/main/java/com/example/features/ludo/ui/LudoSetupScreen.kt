@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -23,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SmartToy
@@ -34,8 +38,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -48,15 +56,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.LocalAppLanguage
 import com.example.core.util.BanglaUtils
 import com.example.features.ludo.domain.BotDifficulty
 import com.example.features.ludo.domain.LudoMode
+import com.example.features.ludo.domain.ShortLudoLevels
 import com.example.shared.ui.BanglaHeaderBar
+import com.example.shared.ui.DeshiBadge
 import com.example.shared.ui.DeshiCourtyardBackground
 import com.example.shared.ui.RoundedDeshiCard
 import com.example.shared.ui.TactileActionButton
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.AltaTerracottaLight
+import com.example.ui.theme.CorrectGreen
 import com.example.ui.theme.CourtyardBorder
 import com.example.ui.theme.CourtyardCard
 import com.example.ui.theme.CourtyardInk
@@ -75,10 +88,14 @@ fun LudoSetupScreen(
 ) {
     BackHandler { onBack() }
 
+    val lang = LocalAppLanguage.current
     val config by viewModel.config.collectAsStateWithLifecycle()
     val hasSaved by viewModel.hasSavedGame.collectAsStateWithLifecycle()
+    val completedShort by viewModel.completedShortLevels.collectAsStateWithLifecycle()
     val coins by viewModel.coins.collectAsStateWithLifecycle()
     val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_ludo_banner) else null
+
+    var showShortTab by remember { mutableStateOf(false) }
 
     DeshiCourtyardBackground {
         Column(
@@ -88,7 +105,7 @@ fun LudoSetupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BanglaHeaderBar(
-                title = stringResource(R.string.ludo_title),
+                title = AppStrings.ludoTitle(lang),
                 coins = coins,
                 onBack = onBack,
             )
@@ -137,7 +154,7 @@ fun LudoSetupScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Restore,
-                                    contentDescription = stringResource(R.string.resume_game),
+                                    contentDescription = AppStrings.resume(lang),
                                     tint = Color.White,
                                     modifier = Modifier.padding(10.dp),
                                 )
@@ -145,183 +162,245 @@ fun LudoSetupScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(R.string.resume_game),
+                                    text = AppStrings.pick(lang, "আগের খেলা চালু করুন", "Resume Saved Match"),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = PaddyGreen,
                                 )
                                 Text(
-                                    text = "আপনার অসমাপ্ত খেলা সংরক্ষিত আছে",
+                                    text = AppStrings.pick(lang, "আপনার অসমাপ্ত খেলা সংরক্ষিত আছে", "Your interrupted match is saved"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = CourtyardInkSoft,
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(R.string.play_now),
-                                tint = PaddyGreen,
-                            )
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = PaddyGreen)
                         }
                     }
                 }
 
-                // Mode selection
-                SetupSectionCard(title = "খেলার ধরন") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SelectableOptionTile(
-                            label = "কম্পিউটার",
-                            selected = config.mode == LudoMode.VS_BOT,
-                            accent = AltaTerracotta,
-                            softBg = AltaTerracottaLight,
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.SmartToy,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp),
-                                    tint = if (config.mode == LudoMode.VS_BOT) AltaTerracotta else CourtyardInkSoft,
-                                )
-                            },
-                            onClick = { viewModel.setMode(LudoMode.VS_BOT) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("ludo_mode_bot"),
-                        )
-                        SelectableOptionTile(
-                            label = "পাস-অ্যান্ড-প্লে",
-                            selected = config.mode == LudoMode.PASS_AND_PLAY,
-                            accent = PaddyGreen,
-                            softBg = PaddyGreenLight,
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.Groups,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp),
-                                    tint = if (config.mode == LudoMode.PASS_AND_PLAY) PaddyGreen else CourtyardInkSoft,
-                                )
-                            },
-                            onClick = { viewModel.setMode(LudoMode.PASS_AND_PLAY) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("ludo_mode_pass"),
-                        )
-                    }
+                // Switcher: Regular Ludo vs Short Ludo Levels
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SelectablePillButton(
+                        text = AppStrings.pick(lang, "সাধারণ লুডু", "Classic Ludo"),
+                        selected = !showShortTab,
+                        accent = AltaTerracotta,
+                        softBg = AltaTerracottaLight,
+                        onClick = { showShortTab = false },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ludo_tab_regular"),
+                    )
+                    SelectablePillButton(
+                        text = "${AppStrings.shortLudoTitle(lang)} (${BanglaUtils.toBanglaDigits(completedShort.size)}/${BanglaUtils.toBanglaDigits(ShortLudoLevels.all.size)})",
+                        selected = showShortTab,
+                        accent = PaddyGreen,
+                        softBg = PaddyGreenLight,
+                        onClick = { showShortTab = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ludo_tab_short"),
+                    )
                 }
 
-                // Player count
-                SetupSectionCard(title = "খেলোয়াড় সংখ্যা") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        listOf(2, 3, 4).forEach { count ->
-                            SelectablePillButton(
-                                text = "${BanglaUtils.toBanglaDigits(count)} জন",
-                                selected = config.playerCount == count,
-                                accent = AltaTerracotta,
-                                softBg = AltaTerracottaLight,
-                                onClick = { viewModel.setPlayerCount(count) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("ludo_players_$count"),
-                            )
-                        }
-                    }
-                }
-
-                // Classic vs Quick Mode
-                SetupSectionCard(title = "গুটির সংখ্যা") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SelectableOptionTile(
-                            label = "ক্লাসিক (৪ গুটি)",
-                            selected = !config.quickMode,
-                            accent = PaddyGreen,
-                            softBg = PaddyGreenLight,
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (!config.quickMode) PaddyGreen else CourtyardInkSoft,
-                                )
+                if (showShortTab) {
+                    // Progressive Short Ludo Levels
+                    ShortLudoLevels.all.forEach { lvl ->
+                        val isDone = lvl.levelNumber in completedShort
+                        val isUnlocked = lvl.levelNumber == 1 || (lvl.levelNumber - 1) in completedShort || isDone
+                        RoundedDeshiCard(
+                            containerColor = if (isDone) PaddyGreenLight else CourtyardCard,
+                            borderColor = when {
+                                isDone -> PaddyGreen
+                                isUnlocked -> MarigoldGold
+                                else -> CourtyardBorder
                             },
-                            onClick = { viewModel.setQuickMode(false) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("ludo_classic_mode"),
-                        )
-                        SelectableOptionTile(
-                            label = "দ্রুত (২ গুটি)",
-                            selected = config.quickMode,
-                            accent = MarigoldDeep,
-                            softBg = MarigoldLight,
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.Bolt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (config.quickMode) MarigoldDeep else CourtyardInkSoft,
-                                )
+                            onClick = if (isUnlocked) {
+                                {
+                                    viewModel.startShortLevel(lvl)
+                                    onStartGame()
+                                }
+                            } else {
+                                null
                             },
-                            onClick = { viewModel.setQuickMode(true) },
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("ludo_quick_mode"),
-                        )
-                    }
-                }
-
-                // Bot difficulty (when vs computer)
-                if (config.mode == LudoMode.VS_BOT) {
-                    SetupSectionCard(title = "কম্পিউটারের দক্ষতা") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                .fillMaxWidth()
+                                .alpha(if (isUnlocked) 1f else 0.58f)
+                                .testTag("short_ludo_level_${lvl.levelNumber}"),
                         ) {
-                            BotDifficulty.entries.forEach { diff ->
-                                SelectablePillButton(
-                                    text = diff.label,
-                                    selected = config.botDifficulty == diff,
-                                    accent = MarigoldDeep,
-                                    softBg = MarigoldLight,
-                                    onClick = { viewModel.setBotDifficulty(diff) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("ludo_diff_${diff.name.lowercase()}"),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = when {
+                                        isDone -> PaddyGreen
+                                        isUnlocked -> MarigoldGold
+                                        else -> CourtyardBorder
+                                    },
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        when {
+                                            isDone -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White)
+                                            !isUnlocked -> Icon(Icons.Rounded.Lock, contentDescription = null, tint = CourtyardInkSoft)
+                                            else -> Text(
+                                                text = BanglaUtils.toBanglaDigits(lvl.levelNumber),
+                                                style = MaterialTheme.typography.titleLarge,
+                                                color = CourtyardInk,
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = AppStrings.pick(lang, lvl.titleBn, lvl.titleEn),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = CourtyardInk,
+                                    )
+                                    Text(
+                                        text = AppStrings.pick(lang, lvl.objectiveBn, lvl.objectiveEn),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CourtyardInkSoft,
+                                    )
+                                }
+                                DeshiBadge(
+                                    text = if (isDone) AppStrings.completed(lang) else "+${lvl.coinReward}",
+                                    containerColor = if (isDone) CorrectGreen.copy(alpha = 0.16f) else MarigoldLight,
+                                    contentColor = if (isDone) CorrectGreen else MarigoldDeep,
                                 )
                             }
                         }
                     }
+                } else {
+                    // Existing Regular Ludo setup preserved
+                    SetupSectionCard(title = AppStrings.pick(lang, "খেলার ধরন", "Game Mode")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SelectableOptionTile(
+                                label = AppStrings.pick(lang, "কম্পিউটার", "Computer"),
+                                selected = config.mode == LudoMode.VS_BOT,
+                                accent = AltaTerracotta,
+                                softBg = AltaTerracottaLight,
+                                icon = {
+                                    Icon(
+                                        Icons.Rounded.SmartToy,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = if (config.mode == LudoMode.VS_BOT) AltaTerracotta else CourtyardInkSoft,
+                                    )
+                                },
+                                onClick = { viewModel.setMode(LudoMode.VS_BOT) },
+                                modifier = Modifier.weight(1f).testTag("ludo_mode_bot"),
+                            )
+                            SelectableOptionTile(
+                                label = AppStrings.pick(lang, "পাস-অ্যান্ড-প্লে", "Pass & Play"),
+                                selected = config.mode == LudoMode.PASS_AND_PLAY,
+                                accent = PaddyGreen,
+                                softBg = PaddyGreenLight,
+                                icon = {
+                                    Icon(
+                                        Icons.Rounded.Groups,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = if (config.mode == LudoMode.PASS_AND_PLAY) PaddyGreen else CourtyardInkSoft,
+                                    )
+                                },
+                                onClick = { viewModel.setMode(LudoMode.PASS_AND_PLAY) },
+                                modifier = Modifier.weight(1f).testTag("ludo_mode_pass"),
+                            )
+                        }
+                    }
+
+                    SetupSectionCard(title = AppStrings.pick(lang, "খেলোয়াড় সংখ্যা", "Players")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            listOf(2, 3, 4).forEach { count ->
+                                SelectablePillButton(
+                                    text = AppStrings.pick(lang, "${BanglaUtils.toBanglaDigits(count)} জন", "$count P"),
+                                    selected = config.playerCount == count,
+                                    accent = AltaTerracotta,
+                                    softBg = AltaTerracottaLight,
+                                    onClick = { viewModel.setPlayerCount(count) },
+                                    modifier = Modifier.weight(1f).testTag("ludo_players_$count"),
+                                )
+                            }
+                        }
+                    }
+
+                    SetupSectionCard(title = AppStrings.pick(lang, "গুটির সংখ্যা", "Tokens")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SelectableOptionTile(
+                                label = AppStrings.pick(lang, "ক্লাসিক (৪)", "Classic (4)"),
+                                selected = !config.quickMode,
+                                accent = PaddyGreen,
+                                softBg = PaddyGreenLight,
+                                icon = { Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (!config.quickMode) PaddyGreen else CourtyardInkSoft) },
+                                onClick = { viewModel.setQuickMode(false) },
+                                modifier = Modifier.weight(1f).testTag("ludo_classic_mode"),
+                            )
+                            SelectableOptionTile(
+                                label = AppStrings.pick(lang, "দ্রুত (২)", "Quick (2)"),
+                                selected = config.quickMode,
+                                accent = MarigoldDeep,
+                                softBg = MarigoldLight,
+                                icon = { Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (config.quickMode) MarigoldDeep else CourtyardInkSoft) },
+                                onClick = { viewModel.setQuickMode(true) },
+                                modifier = Modifier.weight(1f).testTag("ludo_quick_mode"),
+                            )
+                        }
+                    }
+
+                    if (config.mode == LudoMode.VS_BOT) {
+                        SetupSectionCard(title = AppStrings.pick(lang, "কম্পিউটারের দক্ষতা", "Bot Difficulty")) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                BotDifficulty.entries.forEach { diff ->
+                                    SelectablePillButton(
+                                        text = AppStrings.pick(lang, diff.label, diff.englishLabel),
+                                        selected = config.botDifficulty == diff,
+                                        accent = MarigoldDeep,
+                                        softBg = MarigoldLight,
+                                        onClick = { viewModel.setBotDifficulty(diff) },
+                                        modifier = Modifier.weight(1f).testTag("ludo_diff_${diff.name.lowercase()}"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    TactileActionButton(
+                        text = AppStrings.pick(lang, "নতুন খেলা শুরু করুন", "Start New Match"),
+                        onClick = {
+                            viewModel.startNewGame()
+                            onStartGame()
+                        },
+                        containerColor = AltaTerracotta,
+                        icon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        modifier = Modifier.fillMaxWidth().testTag("ludo_start_button"),
+                    )
                 }
 
-                Spacer(Modifier.height(4.dp))
-
-                TactileActionButton(
-                    text = "নতুন খেলা শুরু করুন",
-                    onClick = {
-                        viewModel.startNewGame()
-                        onStartGame()
-                    },
-                    containerColor = AltaTerracotta,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ludo_start_button"),
-                )
-
-                // Rules summary strip
                 Text(
-                    text = "নিয়ম: ৬ না পড়লে গুটি বের হবে না • পরপর তিনবার ৬ পড়লে তৃতীয়টি বাতিল • তারা ও শুরুর ঘর নিরাপদ • ঘরে পৌঁছাতে সঠিক সংখ্যা দরকার",
+                    text = AppStrings.pick(
+                        lang,
+                        "নিয়ম: বেসে গুটি থাকলে ৬ পড়লে বের করা বাধ্যতামূলক (নিজে নির্বাচন করুন) • পরপর তিনবার ৬ বাতিল • তারা ও শুরুর ঘর নিরাপদ",
+                        "Rules: Rolling 6 makes leaving base compulsory (select manually) • Three 6s cancel the 3rd • Star & start squares are safe",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = CourtyardInkSoft,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -338,17 +417,10 @@ private fun SetupSectionCard(
 ) {
     RoundedDeshiCard(elevationDp = 2) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = CourtyardInk,
-                fontWeight = FontWeight.Bold,
-            )
+            Text(text = title, style = MaterialTheme.typography.titleSmall, color = CourtyardInk, fontWeight = FontWeight.Bold)
             content()
         }
     }
@@ -366,31 +438,19 @@ private fun SelectableOptionTile(
 ) {
     val shape = RoundedCornerShape(16.dp)
     Surface(
-        modifier = modifier
-            .clip(shape)
-            .clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = 48.dp).clip(shape).clickable(onClick = onClick),
         shape = shape,
         color = if (selected) softBg else CourtyardCard,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.2.dp,
-            color = if (selected) accent else CourtyardBorder,
-        ),
+        border = BorderStroke(if (selected) 2.dp else 1.2.dp, if (selected) accent else CourtyardBorder),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 13.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             icon()
             Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) accent else CourtyardInk,
-                fontWeight = FontWeight.Bold,
-            )
+            Text(text = label, style = MaterialTheme.typography.labelLarge, color = if (selected) accent else CourtyardInk, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -406,29 +466,17 @@ private fun SelectablePillButton(
 ) {
     val shape = RoundedCornerShape(16.dp)
     Surface(
-        modifier = modifier
-            .clip(shape)
-            .clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = 48.dp).clip(shape).clickable(onClick = onClick),
         shape = shape,
         color = if (selected) softBg else CourtyardCard,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.2.dp,
-            color = if (selected) accent else CourtyardBorder,
-        ),
+        border = BorderStroke(if (selected) 2.dp else 1.2.dp, if (selected) accent else CourtyardBorder),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 13.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) accent else CourtyardInk,
-                fontWeight = FontWeight.Bold,
-            )
+            Text(text = text, style = MaterialTheme.typography.labelLarge, color = if (selected) accent else CourtyardInk, fontWeight = FontWeight.Bold)
         }
     }
 }

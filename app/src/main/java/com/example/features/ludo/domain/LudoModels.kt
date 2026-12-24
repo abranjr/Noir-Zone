@@ -2,12 +2,13 @@ package com.example.features.ludo.domain
 
 enum class LudoColor(
     val displayName: String,
+    val englishName: String,
     val startIndex: Int,
 ) {
-    RED("লাল", 0),
-    GREEN("সবুজ", 13),
-    YELLOW("হলুদ", 26),
-    BLUE("নীল", 39),
+    RED("লাল", "Red", 0),
+    GREEN("সবুজ", "Green", 13),
+    YELLOW("হলুদ", "Yellow", 26),
+    BLUE("নীল", "Blue", 39),
 }
 
 enum class PlayerKind {
@@ -15,15 +16,39 @@ enum class PlayerKind {
     BOT,
 }
 
-enum class BotDifficulty(val label: String) {
-    EASY("সহজ"),
-    MEDIUM("মাঝারি"),
-    HARD("কঠিন"),
+enum class BotDifficulty(val label: String, val englishLabel: String) {
+    EASY("সহজ", "Easy"),
+    MEDIUM("মাঝারি", "Medium"),
+    HARD("কঠিন", "Hard"),
 }
 
-enum class LudoMode(val label: String) {
-    VS_BOT("কম্পিউটারের সাথে"),
-    PASS_AND_PLAY("পাস-অ্যান্ড-প্লে"),
+enum class LudoMode(val label: String, val englishLabel: String) {
+    VS_BOT("কম্পিউটারের সাথে", "Vs Computer"),
+    PASS_AND_PLAY("পাস-অ্যান্ড-প্লে", "Pass & Play"),
+}
+
+data class ShortLudoLevel(
+    val levelNumber: Int,
+    val titleBn: String,
+    val titleEn: String,
+    val objectiveBn: String,
+    val objectiveEn: String,
+    val playerCount: Int,
+    val tokensPerPlayer: Int,
+    val botDifficulty: BotDifficulty,
+    val coinReward: Int,
+    val targetFinishes: Int,
+)
+
+object ShortLudoLevels {
+    val all: List<ShortLudoLevel> = listOf(
+        ShortLudoLevel(1, "প্রথম যাত্রা", "First Journey", "১টি গুটি আগে ঘরে তুলুন (সহজ বট)", "Finish 1 token first (Easy bot)", 2, 2, BotDifficulty.EASY, 30, 1),
+        ShortLudoLevel(2, "দ্রুত দৌড়", "Quick Sprint", "২টি গুটি ঘরে তুলুন (সহজ বট)", "Finish 2 tokens (Easy bot)", 2, 2, BotDifficulty.EASY, 40, 2),
+        ShortLudoLevel(3, "মাঠের চ্যালেঞ্জ", "Courtyard Duel", "২টি গুটি ঘরে তুলুন (মাঝারি বট)", "Finish 2 tokens (Medium bot)", 2, 2, BotDifficulty.MEDIUM, 55, 2),
+        ShortLudoLevel(4, "ত্রিমুখী লড়াই", "Triple Clash", "৩ জনের খেলায় জয়ী হন (মাঝারি বট)", "Win a 3-player match (Medium bots)", 3, 2, BotDifficulty.MEDIUM, 70, 2),
+        ShortLudoLevel(5, "চতুর্মুখী উৎসব", "Village Fest", "৪ জনের খেলায় জয়ী হন (মাঝারি বট)", "Win a 4-player match (Medium bots)", 4, 2, BotDifficulty.MEDIUM, 90, 2),
+        ShortLudoLevel(6, "সেরা চ্যাম্পিয়ন", "Grand Champion", "৪ জনের খেলায় কঠিন বটকে হারান", "Beat Hard bots in a 4-player match", 4, 2, BotDifficulty.HARD, 120, 2),
+    )
 }
 
 data class LudoConfig(
@@ -31,8 +56,11 @@ data class LudoConfig(
     val playerCount: Int = 4,
     val quickMode: Boolean = false,
     val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
+    val shortLevelNumber: Int? = null,
+    val targetFinishesOverride: Int? = null,
 ) {
-    val tokensPerPlayer: Int get() = if (quickMode) 2 else 4
+    val tokensPerPlayer: Int get() = if (quickMode || shortLevelNumber != null) 2 else 4
+    val isShortLevel: Boolean get() = shortLevelNumber != null
 }
 
 /**
@@ -83,6 +111,7 @@ enum class LudoEventType {
     NONE,
     NEED_SIX,
     EXTRA_TURN_SIX,
+    COMPULSORY_ENTRY,
     TRIPLE_SIX_CANCELLED,
     LEFT_BASE,
     MOVED,
@@ -98,6 +127,8 @@ data class LudoEvent(
     val message: String = "",
     val actor: LudoColor? = null,
     val capturedColor: LudoColor? = null,
+    val capturedGlobalIndex: Int? = null,
+    val movedGlobalIndex: Int? = null,
     val nonce: Long = 0L,
 )
 
@@ -109,6 +140,7 @@ data class LudoGameState(
     val consecutiveSixes: Int = 0,
     val phase: TurnPhase = TurnPhase.WAITING_FOR_ROLL,
     val legalTokenIds: List<Int> = emptyList(),
+    val compulsoryEntryRequired: Boolean = false,
     val winnerOrder: List<LudoColor> = emptyList(),
     val lastEvent: LudoEvent = LudoEvent(),
     val turnNumber: Int = 1,
@@ -133,29 +165,17 @@ object LudoBoardGeometry {
     val safeIndices: Set<Int> = starSafeIndices + startSafeIndices
 
     val mainTrack: List<GridPos> = listOf(
-        // RED arm going right (0..4)
         GridPos(6, 1), GridPos(6, 2), GridPos(6, 3), GridPos(6, 4), GridPos(6, 5),
-        // GREEN arm going up (5..10)
         GridPos(5, 6), GridPos(4, 6), GridPos(3, 6), GridPos(2, 6), GridPos(1, 6), GridPos(0, 6),
-        // Top turn (11..12)
         GridPos(0, 7), GridPos(0, 8),
-        // GREEN arm going down (13..17)
         GridPos(1, 8), GridPos(2, 8), GridPos(3, 8), GridPos(4, 8), GridPos(5, 8),
-        // YELLOW arm going right (18..23)
         GridPos(6, 9), GridPos(6, 10), GridPos(6, 11), GridPos(6, 12), GridPos(6, 13), GridPos(6, 14),
-        // Right turn (24..25)
         GridPos(7, 14), GridPos(8, 14),
-        // YELLOW arm going left (26..30)
         GridPos(8, 13), GridPos(8, 12), GridPos(8, 11), GridPos(8, 10), GridPos(8, 9),
-        // BLUE arm going down (31..36)
         GridPos(9, 8), GridPos(10, 8), GridPos(11, 8), GridPos(12, 8), GridPos(13, 8), GridPos(14, 8),
-        // Bottom turn (37..38)
         GridPos(14, 7), GridPos(14, 6),
-        // BLUE arm going up (39..43)
         GridPos(13, 6), GridPos(12, 6), GridPos(11, 6), GridPos(10, 6), GridPos(9, 6),
-        // RED arm going left (44..49)
         GridPos(8, 5), GridPos(8, 4), GridPos(8, 3), GridPos(8, 2), GridPos(8, 1), GridPos(8, 0),
-        // Left turn (50..51)
         GridPos(7, 0), GridPos(6, 0),
     )
 
@@ -182,15 +202,11 @@ object LudoBoardGeometry {
 
     fun isSafeGlobalIndex(globalIndex: Int): Boolean = globalIndex in safeIndices
 
-    /**
-     * Returns floating cell center coordinates `(x, y)` in board grid space `[0..15]`.
-     */
     fun tokenCoordinates(token: LudoToken): Pair<Float, Float> {
         return when {
             token.isInBase -> {
                 val baseList = basePositions.getValue(token.color)
                 val pos = baseList[token.id.coerceIn(0, baseList.lastIndex)]
-                // Shift by +0.5 so tokens sit squarely centered inside the 2x2 inner base circles
                 (pos.col + 0.5f) to (pos.row + 0.5f)
             }
             token.isOnMainTrack -> {

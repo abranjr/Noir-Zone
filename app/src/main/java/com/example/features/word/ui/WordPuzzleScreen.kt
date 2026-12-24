@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Backspace
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -41,13 +43,20 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +66,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,17 +73,22 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.LocalAppLanguage
 import com.example.core.util.BanglaUtils
 import com.example.features.word.domain.WordLevel
 import com.example.features.word.domain.WordStage
 import com.example.features.word.domain.WordTile
 import com.example.features.word.domain.WordUiState
 import com.example.shared.model.GameConstants
+import com.example.shared.model.GameDifficulty
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiBadge
 import com.example.shared.ui.DeshiCourtyardBackground
 import com.example.shared.ui.RoundedDeshiCard
 import com.example.shared.ui.TactileActionButton
+import com.example.shared.ui.formatCount
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.CorrectGreen
 import com.example.ui.theme.CorrectGreenSoft
@@ -97,8 +110,12 @@ fun WordPuzzleScreen(
     startInDaily: Boolean = false,
     onBack: () -> Unit,
 ) {
+    val lang = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val coins by viewModel.coins.collectAsStateWithLifecycle()
+    var showRules by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
+    var showHintConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(startInDaily, state.dailyLevel) {
         if (startInDaily && state.stage == WordStage.LEVEL_PICKER && state.dailyLevel != null) {
@@ -106,9 +123,14 @@ fun WordPuzzleScreen(
         }
     }
 
-    BackHandler {
-        if (state.stage == WordStage.LEVEL_PICKER) onBack() else viewModel.backToLevels()
+    val handleBack = {
+        when {
+            state.stage == WordStage.LEVEL_PICKER -> onBack()
+            !state.isSolved -> showExitConfirm = true
+            else -> viewModel.backToLevels()
+        }
     }
+    BackHandler(onBack = handleBack)
 
     DeshiCourtyardBackground {
         Column(
@@ -119,14 +141,27 @@ fun WordPuzzleScreen(
         ) {
             BanglaHeaderBar(
                 title = when {
-                    state.stage == WordStage.LEVEL_PICKER -> stringResource(R.string.word_title)
-                    state.isUnlimitedMode -> "আনলিমিটেড ধাঁধা"
-                    state.isDailyMode -> stringResource(R.string.daily_puzzle)
-                    else -> "ধাঁধা ${BanglaUtils.toBanglaDigits(state.currentLevel?.levelNumber ?: 1)}"
+                    state.stage == WordStage.LEVEL_PICKER -> AppStrings.wordTitle(lang)
+                    state.isUnlimitedMode -> AppStrings.pick(lang, "আনলিমিটেড ধাঁধা", "Unlimited Puzzle")
+                    state.isDailyMode -> AppStrings.dailyPuzzle(lang)
+                    else -> "${AppStrings.pick(lang, "ধাঁধা", "Level")} ${formatCount(lang, state.currentLevel?.levelNumber ?: 1)}"
                 },
                 coins = coins,
-                onBack = {
-                    if (state.stage == WordStage.LEVEL_PICKER) onBack() else viewModel.backToLevels()
+                onBack = handleBack,
+                trailing = {
+                    Surface(
+                        shape = CircleShape,
+                        color = CourtyardCard,
+                        border = BorderStroke(1.dp, CourtyardBorder),
+                        shadowElevation = 2.dp,
+                    ) {
+                        IconButton(
+                            onClick = { showRules = true },
+                            modifier = Modifier.testTag("word_rules_button"),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = AppStrings.rules(lang), tint = CourtyardInk, modifier = Modifier.size(21.dp))
+                        }
+                    }
                 },
             )
 
@@ -139,6 +174,8 @@ fun WordPuzzleScreen(
                 when (state.stage) {
                     WordStage.LEVEL_PICKER -> WordLevelPickerContent(
                         state = state,
+                        onSelectDifficulty = viewModel::setDifficulty,
+                        onResumeSaved = viewModel::resumeSavedPuzzle,
                         onOpenUnlimited = viewModel::openUnlimitedPuzzle,
                         onOpenDaily = viewModel::openDailyPuzzle,
                         onOpenLevel = { viewModel.openLevel(it, isDaily = false, isUnlimited = false) },
@@ -147,9 +184,17 @@ fun WordPuzzleScreen(
                         state = state,
                         onBankTileTap = viewModel::onBankTileTapped,
                         onPlacedSlotTap = viewModel::onPlacedSlotTapped,
+                        onUndo = viewModel::undoLastTile,
                         onShuffle = viewModel::shuffleBank,
                         onClear = viewModel::clearUnlocked,
-                        onHint = viewModel::useHint,
+                        onRequestHint = {
+                            if (state.freeWordHints > 0) viewModel.useHintConfirmed()
+                            else showHintConfirm = true
+                        },
+                        onAcceptSuggestion = { nextDiff ->
+                            viewModel.setDifficulty(nextDiff)
+                            viewModel.openUnlimitedPuzzle()
+                        },
                         onNext = viewModel::openNextLevel,
                         onBackToLevels = viewModel::backToLevels,
                     )
@@ -157,15 +202,107 @@ fun WordPuzzleScreen(
             }
         }
     }
+
+    if (showRules) {
+        AlertDialog(
+            onDismissRequest = { showRules = false },
+            containerColor = CourtyardCard,
+            title = { Text(AppStrings.rules(lang), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (lang == AppLanguage.BANGLA) "১. এলোমেলো বাংলা অক্ষরগুলো সঠিক ক্রমে সাজিয়ে অর্থপূর্ণ শব্দ তৈরি করুন।"
+                        else "1. Tap shuffled Bangla letter clusters in order to form the target word.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        if (lang == AppLanguage.BANGLA) "২. 'আন্ডু' বাটনে শেষ বসানো অক্ষরটি ফিরিয়ে নিতে পারবেন।"
+                        else "2. Use Undo to take back your last placed tile, or tap any unlocked slot.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        if (lang == AppLanguage.BANGLA) "৩. হিন্ট নিলে একটি সঠিক অক্ষর স্বয়ংক্রিয়ভাবে তালাবদ্ধ হয়ে বসে যাবে।"
+                        else "3. Hints lock one exact letter tile into its correct slot.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRules = false }) {
+                    Text(AppStrings.close(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
+
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            containerColor = CourtyardCard,
+            title = { Text(AppStrings.exitConfirmTitle(lang), style = MaterialTheme.typography.titleLarge) },
+            text = { Text(AppStrings.exitConfirmBody(lang), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExitConfirm = false
+                        viewModel.backToLevels()
+                    },
+                ) {
+                    Text(AppStrings.leave(lang), color = AltaTerracotta, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirm = false }) {
+                    Text(AppStrings.stay(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
+
+    if (showHintConfirm) {
+        AlertDialog(
+            onDismissRequest = { showHintConfirm = false },
+            containerColor = CourtyardCard,
+            title = { Text(AppStrings.pick(lang, "হিন্ট ব্যবহার করবেন?", "Use Letter Hint?"), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    AppStrings.pick(
+                        lang,
+                        "একটি সঠিক অক্ষর বসানোর জন্য ${GameConstants.WORD_HINT_COST} কয়েন খরচ হবে।",
+                        "This will deduct ${GameConstants.WORD_HINT_COST} coins to lock one correct letter.",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showHintConfirm = false
+                        viewModel.useHintConfirmed()
+                    },
+                ) {
+                    Text(AppStrings.confirm(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHintConfirm = false }) {
+                    Text(AppStrings.cancel(lang))
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun WordLevelPickerContent(
     state: WordUiState,
+    onSelectDifficulty: (GameDifficulty) -> Unit,
+    onResumeSaved: () -> Unit,
     onOpenUnlimited: () -> Unit,
     onOpenDaily: () -> Unit,
     onOpenLevel: (WordLevel) -> Unit,
 ) {
+    val lang = LocalAppLanguage.current
     val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_word_card) else null
 
     LazyVerticalGrid(
@@ -180,69 +317,109 @@ private fun WordLevelPickerContent(
             RoundedDeshiCard(elevationDp = 4, modifier = Modifier.padding(bottom = 4.dp)) {
                 AsyncImage(
                     model = R.drawable.img_word_card,
-                    contentDescription = stringResource(R.string.word_banner_cd),
+                    contentDescription = AppStrings.wordTitle(lang),
                     placeholder = previewPainter,
                     error = previewPainter,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                 )
             }
         }
 
-        // Featured Unlimited Word Puzzle Card
+        if (state.hasSavedPuzzle) {
+            item(span = { GridItemSpan(5) }) {
+                RoundedDeshiCard(
+                    containerColor = MarigoldLight,
+                    borderColor = MarigoldGold,
+                    onClick = onResumeSaved,
+                    modifier = Modifier.fillMaxWidth().testTag("word_resume_card"),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MarigoldDeep)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = AppStrings.pick(lang, "অসমাপ্ত ধাঁধাটি চালু করুন", "Resume unfinished puzzle"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = CourtyardInk,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+
+        item(span = { GridItemSpan(5) }) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GameDifficulty.entries.forEach { diff ->
+                    val selected = state.difficulty == diff
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) PaddyGreen else CourtyardCard,
+                        border = BorderStroke(1.5.dp, if (selected) PaddyGreen else CourtyardBorder),
+                        onClick = { onSelectDifficulty(diff) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("word_diff_${diff.name.lowercase()}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = if (lang == AppLanguage.BANGLA) diff.bnLabel else diff.enLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) Color.White else CourtyardInk,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "+${formatCount(lang, diff.wordCoinsPerLevel)} ${AppStrings.coinsLabel(lang)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) Color.White.copy(alpha = 0.85f) else CourtyardInkSoft,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item(span = { GridItemSpan(5) }) {
             RoundedDeshiCard(
                 containerColor = PaddyGreen,
                 borderColor = MarigoldGold,
                 elevationDp = 5,
                 onClick = onOpenUnlimited,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp)
-                    .testTag("word_unlimited_card"),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).testTag("word_unlimited_card"),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MarigoldGold,
-                        modifier = Modifier.size(54.dp),
-                    ) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = MarigoldGold, modifier = Modifier.size(52.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.AllInclusive,
-                                contentDescription = "আনলিমিটেড",
-                                tint = CourtyardInk,
-                                modifier = Modifier.size(30.dp),
-                            )
+                            Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = CourtyardInk, modifier = Modifier.size(28.dp))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
+                        Text(AppStrings.pick(lang, "আনলিমিটেড শব্দ ধাঁধা", "Unlimited Word Puzzle"), style = MaterialTheme.typography.titleLarge, color = Color.White)
                         Text(
-                            text = "আনলিমিটেড শব্দ ধাঁধা",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = "${BanglaUtils.toBanglaDigits(state.totalPoolCount.coerceAtLeast(200))}+ বাংলা শব্দ • সমাধান: ${BanglaUtils.toBanglaDigits(state.unlimitedSolvedCount)}",
+                            text = AppStrings.pick(
+                                lang,
+                                "${formatCount(lang, state.totalPoolCount.coerceAtLeast(200))}+ বাংলা শব্দ • সমাধান: ${formatCount(lang, state.unlimitedSolvedCount)}",
+                                "${state.totalPoolCount.coerceAtLeast(200)}+ Bangla words • Solved: ${state.unlimitedSolvedCount}",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.92f),
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.22f),
-                        modifier = Modifier.size(40.dp),
-                    ) {
+                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.22f), modifier = Modifier.size(40.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = "খেলুন", tint = Color.White)
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
                         }
                     }
                 }
@@ -254,41 +431,28 @@ private fun WordLevelPickerContent(
                 containerColor = MarigoldLight,
                 borderColor = MarigoldGold,
                 onClick = onOpenDaily,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-                    .testTag("word_daily_puzzle_card"),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("word_daily_puzzle_card"),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(15.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MarigoldGold,
-                        modifier = Modifier.size(48.dp),
-                    ) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MarigoldGold, modifier = Modifier.size(46.dp)) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.CalendarToday, contentDescription = null, tint = CourtyardInk)
                         }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
+                        Text(AppStrings.pick(lang, "আজকের বিশেষ ধাঁধা", "Daily Special Puzzle"), style = MaterialTheme.typography.titleMedium, color = CourtyardInk)
                         Text(
-                            text = "আজকের বিশেষ ধাঁধা",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = CourtyardInk,
-                        )
-                        Text(
-                            text = "${BanglaUtils.formatBanglaDateToday()} • পুরস্কার ${BanglaUtils.toBanglaDigits(GameConstants.WORD_DAILY_REWARD)} কয়েন",
+                            text = "${BanglaUtils.formatBanglaDateToday()} • +${formatCount(lang, GameConstants.WORD_DAILY_REWARD)} ${AppStrings.coinsLabel(lang)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MarigoldDeep,
                         )
                     }
                     if (state.dailyCompletedToday) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = "সম্পন্ন", tint = CorrectGreen)
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = AppStrings.completed(lang), tint = CorrectGreen)
                     }
                 }
             }
@@ -296,19 +460,13 @@ private fun WordLevelPickerContent(
 
         item(span = { GridItemSpan(5) }) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "ক্লাসিক লেভেল (৫০টি)",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = CourtyardInk,
-                )
+                Text(AppStrings.pick(lang, "ক্লাসিক লেভেল (৫০টি)", "Classic Levels (50)"), style = MaterialTheme.typography.titleMedium, color = CourtyardInk)
                 DeshiBadge(
-                    text = "সম্পন্ন ${BanglaUtils.toBanglaDigits(state.completedIds.size)}/${BanglaUtils.toBanglaDigits(state.allLevels.size)}",
+                    text = "${formatCount(lang, state.completedIds.size)}/${formatCount(lang, state.allLevels.size)}",
                     containerColor = PaddyGreenLight,
                     contentColor = PaddyGreen,
                 )
@@ -330,29 +488,24 @@ private fun WordLevelPickerContent(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = BanglaUtils.toBanglaDigits(level.levelNumber),
+                        text = formatCount(lang, level.levelNumber),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (done) PaddyGreen else CourtyardInk,
                         fontWeight = FontWeight.Bold,
                     )
                     if (done) {
                         Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = "সম্পন্ন",
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = AppStrings.completed(lang),
                             tint = PaddyGreen,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(14.dp),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp),
                         )
                     }
                 }
             }
         }
 
-        item(span = { GridItemSpan(5) }) {
-            Spacer(Modifier.height(16.dp))
-        }
+        item(span = { GridItemSpan(5) }) { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -362,12 +515,15 @@ private fun WordPlayingContent(
     state: WordUiState,
     onBankTileTap: (WordTile) -> Unit,
     onPlacedSlotTap: (Int) -> Unit,
+    onUndo: () -> Unit,
     onShuffle: () -> Unit,
     onClear: () -> Unit,
-    onHint: () -> Unit,
+    onRequestHint: () -> Unit,
+    onAcceptSuggestion: (GameDifficulty) -> Unit,
     onNext: () -> Unit,
     onBackToLevels: () -> Unit,
 ) {
+    val lang = LocalAppLanguage.current
     val level = state.currentLevel ?: return
 
     Column(
@@ -376,16 +532,16 @@ private fun WordPlayingContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (state.isUnlimitedMode) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.isUnlimitedMode) {
                 DeshiBadge(
-                    text = "মোট সমাধান: ${BanglaUtils.toBanglaDigits(state.unlimitedSolvedCount)} • ∞",
+                    text = "${AppStrings.pick(lang, "সমাধান", "Solved")} ${formatCount(lang, state.unlimitedSolvedCount)} • ∞",
                     containerColor = PaddyGreenLight,
                     contentColor = PaddyGreen,
                 )
@@ -395,61 +551,49 @@ private fun WordPlayingContent(
                     color = MarigoldLight,
                     border = BorderStroke(1.dp, MarigoldGold.copy(alpha = 0.6f)),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Rounded.LocalFireDepartment,
-                            contentDescription = "স্ট্রিক",
-                            tint = AltaTerracotta,
-                            modifier = Modifier.size(14.dp),
-                        )
+                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = AltaTerracotta, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = "স্ট্রিক ${BanglaUtils.toBanglaDigits(state.unlimitedStreak)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CourtyardInk,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Text(formatCount(lang, state.unlimitedStreak), style = MaterialTheme.typography.labelSmall, color = CourtyardInk, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (state.timerEnabled) {
+                Spacer(Modifier.width(8.dp))
+                Surface(shape = RoundedCornerShape(50), color = CourtyardCard, border = BorderStroke(1.dp, CourtyardBorder)) {
+                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = CourtyardInkSoft, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("${formatCount(lang, state.elapsedSeconds)}s", style = MaterialTheme.typography.labelSmall, color = CourtyardInk)
                     }
                 }
             }
         }
 
-        // Clue card
-        RoundedDeshiCard(
-            elevationDp = 3,
-            borderColor = MarigoldGold.copy(alpha = 0.55f),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        RoundedDeshiCard(elevationDp = 3, borderColor = MarigoldGold.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DeshiBadge(
-                    text = level.category,
+                    text = "${level.category} • ${if (lang == AppLanguage.BANGLA) state.difficulty.bnLabel else state.difficulty.enLabel}",
                     containerColor = MarigoldLight,
                     contentColor = MarigoldDeep,
                 )
+                Text(level.hint, style = MaterialTheme.typography.headlineMedium, color = CourtyardInk, textAlign = TextAlign.Center)
                 Text(
-                    text = level.hint,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CourtyardInk,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = "${BanglaUtils.toBanglaDigits(state.targetClusters.size)}টি অক্ষর গুছিয়ে শব্দ তৈরি করুন",
+                    text = AppStrings.pick(
+                        lang,
+                        "${formatCount(lang, state.targetClusters.size)}টি অক্ষর গুছিয়ে শব্দ তৈরি করুন",
+                        "Arrange ${state.targetClusters.size} Bangla letters to solve",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = CourtyardInkSoft,
                 )
             }
         }
 
-        // Target answer slots (preserving grapheme clusters cleanly!)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -479,9 +623,7 @@ private fun WordPlayingContent(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(enabled = tile != null && !tile.isHintLocked && !state.isSolved) {
-                            onPlacedSlotTap(idx)
-                        }
+                        .clickable(enabled = tile != null && !tile.isHintLocked && !state.isSolved) { onPlacedSlotTap(idx) }
                         .testTag("word_slot_$idx"),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -500,7 +642,6 @@ private fun WordPlayingContent(
             }
         }
 
-        // Notice banner
         state.statusNotice?.let { msg ->
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -510,25 +651,13 @@ private fun WordPlayingContent(
                     else -> MarigoldLight
                 },
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (state.isSolved && state.coinsRewarded > 0) {
-                        Icon(
-                            Icons.Rounded.MonetizationOn,
-                            contentDescription = null,
-                            tint = MarigoldDeep,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = MarigoldDeep, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
-                        text = if (state.isSolved && state.coinsRewarded > 0) {
-                            "$msg (+${BanglaUtils.toBanglaDigits(state.coinsRewarded)} কয়েন)"
-                        } else {
-                            msg
-                        },
+                        text = if (state.isSolved && state.coinsRewarded > 0) "$msg (+${formatCount(lang, state.coinsRewarded)})" else msg,
                         style = MaterialTheme.typography.titleSmall,
                         color = when {
                             state.isSolved -> CorrectGreen
@@ -540,17 +669,10 @@ private fun WordPlayingContent(
             }
         }
 
-        // Shuffled tile bank
         if (!state.isSolved) {
-            RoundedDeshiCard(
-                elevationDp = 2,
-                containerColor = CourtyardCard.copy(alpha = 0.8f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            RoundedDeshiCard(elevationDp = 2, containerColor = CourtyardCard.copy(alpha = 0.85f), modifier = Modifier.fillMaxWidth()) {
                 FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -567,73 +689,87 @@ private fun WordPlayingContent(
                                 .testTag("word_bank_tile_${tile.tileId}"),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = tile.grapheme,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CourtyardInk,
-                                )
+                                Text(tile.grapheme, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = CourtyardInk)
                             }
                         }
                     }
                 }
             }
 
-            // Action row: Shuffle, Clear, Hint
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            // Action row: Undo, Shuffle, Clear, Hint
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionChipButton(
-                    label = "উলোটপালোট",
+                    label = AppStrings.pick(lang, "আন্ডু", "Undo"),
+                    icon = Icons.AutoMirrored.Rounded.Undo,
+                    bg = CourtyardCard,
+                    border = CourtyardBorder,
+                    contentColor = CourtyardInk,
+                    onClick = onUndo,
+                    modifier = Modifier.weight(0.95f).testTag("word_undo_button"),
+                )
+                ActionChipButton(
+                    label = AppStrings.pick(lang, "উলোট", "Mix"),
                     icon = Icons.Rounded.Shuffle,
                     bg = CourtyardCard,
                     border = CourtyardBorder,
                     contentColor = CourtyardInk,
                     onClick = onShuffle,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("word_shuffle_button"),
+                    modifier = Modifier.weight(0.95f).testTag("word_shuffle_button"),
                 )
                 ActionChipButton(
-                    label = "মুছুন",
+                    label = AppStrings.pick(lang, "মুছুন", "Clear"),
                     icon = Icons.Rounded.Backspace,
                     bg = CourtyardCard,
                     border = CourtyardBorder,
                     contentColor = CourtyardInkSoft,
                     onClick = onClear,
-                    modifier = Modifier
-                        .weight(0.85f)
-                        .testTag("word_clear_button"),
+                    modifier = Modifier.weight(0.9f).testTag("word_clear_button"),
                 )
                 ActionChipButton(
-                    label = "হিন্ট (${BanglaUtils.toBanglaDigits(GameConstants.WORD_HINT_COST)})",
+                    label = if (state.freeWordHints > 0) AppStrings.pick(lang, "ফ্রি (${formatCount(lang, state.freeWordHints)})", "Free ${state.freeWordHints}")
+                    else "${formatCount(lang, GameConstants.WORD_HINT_COST)}",
                     icon = Icons.Rounded.Lightbulb,
                     bg = MarigoldLight,
                     border = MarigoldGold,
                     contentColor = MarigoldDeep,
-                    onClick = onHint,
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .testTag("word_hint_button"),
+                    onClick = onRequestHint,
+                    modifier = Modifier.weight(1f).testTag("word_hint_button"),
                 )
             }
         } else {
+            state.suggestedDifficulty?.let { nextDiff ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = PaddyGreenLight,
+                    border = BorderStroke(1.dp, PaddyGreen.copy(alpha = 0.5f)),
+                    onClick = { onAcceptSuggestion(nextDiff) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = AppStrings.pick(
+                            lang,
+                            "চমৎকার স্ট্রিক! '${nextDiff.bnLabel}' মাত্রায় খেলতে ট্যাপ করুন",
+                            "Nice streak! Tap to try '${nextDiff.enLabel}' words",
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PaddyGreen,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
             TactileActionButton(
                 text = when {
-                    state.isDailyMode -> "তালিকায় ফিরুন"
-                    state.isUnlimitedMode -> "পরের আনলিমিটেড ধাঁধা"
-                    else -> "পরের ধাঁধা"
+                    state.isDailyMode -> AppStrings.pick(lang, "তালিকায় ফিরুন", "Back to Levels")
+                    state.isUnlimitedMode -> AppStrings.pick(lang, "পরের আনলিমিটেড ধাঁধা", "Next Unlimited Word")
+                    else -> AppStrings.pick(lang, "পরের ধাঁধা", "Next Level")
                 },
                 onClick = { if (state.isDailyMode) onBackToLevels() else onNext() },
                 containerColor = PaddyGreen,
                 icon = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("word_next_button"),
+                modifier = Modifier.fillMaxWidth().testTag("word_next_button"),
             )
         }
-
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -649,28 +785,23 @@ private fun ActionChipButton(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = bg,
         border = BorderStroke(1.4.dp, border),
         shadowElevation = 2.dp,
         modifier = modifier
             .heightIn(min = 50.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-                maxLines = 1,
-            )
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = contentColor, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

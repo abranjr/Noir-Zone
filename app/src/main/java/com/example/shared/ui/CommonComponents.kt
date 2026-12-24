@@ -41,6 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.LocalAppLanguage
 import com.example.core.util.BanglaUtils
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.CourtyardBorder
@@ -53,6 +56,9 @@ import com.example.ui.theme.MarigoldGold
 import com.example.ui.theme.MarigoldLight
 import kotlin.math.cos
 import kotlin.math.sin
+
+fun formatCount(lang: AppLanguage, value: Int): String =
+    if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(value) else value.toString()
 
 /**
  * Warm sunlit village courtyard background with subtle alpona/naksha radial motifs.
@@ -109,6 +115,7 @@ fun CoinPill(
     coins: Int,
     modifier: Modifier = Modifier,
 ) {
+    val lang = LocalAppLanguage.current
     Surface(
         modifier = modifier.testTag("coin_balance_pill"),
         shape = RoundedCornerShape(50),
@@ -123,13 +130,13 @@ fun CoinPill(
         ) {
             Icon(
                 imageVector = Icons.Rounded.MonetizationOn,
-                contentDescription = stringResource(R.string.coins_label),
+                contentDescription = AppStrings.coinsLabel(lang),
                 tint = MarigoldDeep,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(5.dp))
             Text(
-                text = BanglaUtils.toBanglaDigits(coins),
+                text = formatCount(lang, coins),
                 style = MaterialTheme.typography.labelLarge,
                 color = CourtyardInk,
                 fontWeight = FontWeight.Bold,
@@ -146,6 +153,7 @@ fun BanglaHeaderBar(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val lang = LocalAppLanguage.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -164,7 +172,7 @@ fun BanglaHeaderBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.back_cd),
+                    contentDescription = AppStrings.back(lang),
                     tint = CourtyardInk,
                     modifier = Modifier.size(22.dp),
                 )

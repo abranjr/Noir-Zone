@@ -46,18 +46,48 @@ class LudoEngineTest {
         assertEquals(1, state.consecutiveSixes)
 
         state = LudoEngine.rollDice(state, 6)
-        state = LudoEngine.moveToken(state, 0) // token 0 at step 6, streak=2
+        // Compulsory entry: base tokens (1,2,3) must be entered before moving track token 0
+        assertTrue(state.compulsoryEntryRequired)
+        assertFalse(0 in state.legalTokenIds)
+        state = LudoEngine.moveToken(state, 1) // token 1 leaves base to step 0, streak=2
         assertEquals(2, state.consecutiveSixes)
 
         state = LudoEngine.rollDice(state, 6) // 3rd six -> cancelled!
         assertEquals(LudoEventType.TRIPLE_SIX_CANCELLED, state.lastEvent.type)
         assertEquals(0, state.consecutiveSixes)
         assertEquals(1, state.currentPlayerIndex)
-        assertEquals(6, state.players[0].tokens[0].steps) // Unmoved!
+        assertEquals(0, state.players[0].tokens[0].steps) // Unmoved!
+        assertEquals(0, state.players[0].tokens[1].steps) // Unmoved!
     }
 
     @Test
-    fun captureSendsOpponentHomeAndGivesExtraTurn() {
+    fun compulsoryEntryOnSixRejectsTrackTokenAndReTriggersAfterCapture() {
+        val base = LudoEngine.createNewGame(LudoConfig(playerCount = 2))
+        val players = base.players.toMutableList()
+        // Red has token 0 on track and tokens 1..3 in base
+        players[0] = players[0].copy(
+            tokens = players[0].tokens.mapIndexed { i, t -> if (i == 0) t.copy(steps = 5) else t },
+        )
+        val rolled = LudoEngine.rollDice(base.copy(players = players), 6)
+        assertTrue(rolled.compulsoryEntryRequired)
+        assertEquals(listOf(1, 2, 3), rolled.legalTokenIds)
+        // Attempting to move track token 0 must be rejected (state unchanged)
+        val rejected = LudoEngine.moveToken(rolled, 0)
+        assertEquals(5, rejected.players[0].tokens[0].steps)
+        assertEquals(TurnPhase.WAITING_FOR_MOVE, rejected.phase)
+
+        // All tokens on track: rolling 6 moves normally (not compulsory)
+        val allOutPlayers = base.players.toMutableList()
+        allOutPlayers[0] = allOutPlayers[0].copy(
+            tokens = allOutPlayers[0].tokens.mapIndexed { i, t -> t.copy(steps = 4 + i * 2) },
+        )
+        val allOutRolled = LudoEngine.rollDice(base.copy(players = allOutPlayers), 6)
+        assertFalse(allOutRolled.compulsoryEntryRequired)
+        assertEquals(listOf(0, 1, 2, 3), allOutRolled.legalTokenIds)
+    }
+
+    @Test
+    fun captureSendsOpponentHomeGivesExtraTurnAndRecordsCapturedCell() {
         val base = LudoEngine.createNewGame(LudoConfig(playerCount = 2))
         // Place RED at step 2 (global 2, non-safe) and YELLOW at step 27 (global (26+27)%52 = 1)
         val players = base.players.toMutableList()
@@ -67,11 +97,11 @@ class LudoEngineTest {
         players[1] = players[1].copy(
             tokens = players[1].tokens.mapIndexed { i, t -> if (i == 0) t.copy(steps = 27) else t },
         )
-        // Turn is YELLOW (index 1), rolls 1 -> lands on global 2 -> captures RED!
         val state = base.copy(players = players, currentPlayerIndex = 1)
         val rolled = LudoEngine.rollDice(state, 1)
         val moved = LudoEngine.moveToken(rolled, 0)
         assertEquals(LudoEventType.CAPTURED, moved.lastEvent.type)
+        assertEquals(2, moved.lastEvent.capturedGlobalIndex)
         assertTrue(moved.players[0].tokens[0].isInBase)
         assertEquals(1, moved.currentPlayerIndex) // Extra turn!
     }
@@ -84,7 +114,6 @@ class LudoEngineTest {
         players[0] = players[0].copy(
             tokens = players[0].tokens.mapIndexed { i, t -> if (i == 0) t.copy(steps = starGlobal) else t },
         )
-        // YELLOW needs steps such that (26 + steps) % 52 == starGlobal (8) -> steps = 34
         players[1] = players[1].copy(
             tokens = players[1].tokens.mapIndexed { i, t -> if (i == 0) t.copy(steps = 33) else t },
         )
@@ -96,13 +125,15 @@ class LudoEngineTest {
     }
 
     @Test
-    fun exactNumberRequiredToFinishHome() {
-        val base = LudoEngine.createNewGame(LudoConfig(playerCount = 2, quickMode = true))
+    fun exactNumberRequiredToFinishHomeAndShortLudoObjective() {
+        val base = LudoEngine.createNewGame(
+            LudoConfig(playerCount = 2, quickMode = true, shortLevelNumber = 1, targetFinishesOverride = 1),
+        )
         val players = base.players.toMutableList()
         players[0] = players[0].copy(
             tokens = listOf(
                 LudoToken(0, LudoColor.RED, steps = 54), // Needs 2 to reach 56
-                LudoToken(1, LudoColor.RED, steps = LudoToken.FINISH_STEP),
+                LudoToken(1, LudoColor.RED, steps = LudoToken.BASE_STEP),
             ),
         )
         val state = base.copy(players = players)

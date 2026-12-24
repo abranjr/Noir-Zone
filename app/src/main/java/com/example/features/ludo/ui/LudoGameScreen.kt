@@ -23,14 +23,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,14 +56,14 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
-import com.example.core.util.BanglaUtils
+import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.AppStrings
+import com.example.core.i18n.LocalAppLanguage
 import com.example.features.ludo.domain.LudoGameState
 import com.example.features.ludo.domain.LudoPlayer
 import com.example.features.ludo.domain.PlayerKind
@@ -67,6 +72,7 @@ import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiCourtyardBackground
 import com.example.shared.ui.RoundedDeshiCard
 import com.example.shared.ui.TactileActionButton
+import com.example.shared.ui.formatCount
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.CourtyardBorder
 import com.example.ui.theme.CourtyardCard
@@ -81,9 +87,11 @@ import com.example.ui.theme.PaddyGreen
 fun LudoGameScreen(
     viewModel: LudoViewModel,
     onBack: () -> Unit,
+    equippedItemIds: Set<String> = emptySet(),
+    soundEnabled: Boolean = true,
+    animationsEnabled: Boolean = true,
 ) {
-    BackHandler { onBack() }
-
+    val lang = LocalAppLanguage.current
     val state by viewModel.gameState.collectAsStateWithLifecycle()
     val isRolling by viewModel.isRolling.collectAsStateWithLifecycle()
     val displayDice by viewModel.displayDice.collectAsStateWithLifecycle()
@@ -92,6 +100,17 @@ fun LudoGameScreen(
     val coinReward by viewModel.lastCoinReward.collectAsStateWithLifecycle()
 
     var showRestartDialog by remember { mutableStateOf(false) }
+    var showRulesDialog by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
+
+    val handleBack = {
+        if (state != null && state?.isGameOver == false) {
+            showExitDialog = true
+        } else {
+            onBack()
+        }
+    }
+    BackHandler(onBack = handleBack)
 
     val activeState = state
     if (activeState == null) {
@@ -103,7 +122,10 @@ fun LudoGameScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text("খেলা প্রস্তুত হচ্ছে...", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    AppStrings.pick(lang, "খেলা প্রস্তুত হচ্ছে...", "Preparing board..."),
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
         }
         return
@@ -113,6 +135,21 @@ fun LudoGameScreen(
     val canRoll = currentPlayer.kind == PlayerKind.HUMAN &&
         activeState.phase == TurnPhase.WAITING_FOR_ROLL &&
         !isRolling && !isAnimating
+    val hasRoyalDice = "dice_royal" in equippedItemIds
+    val hasBambooBoard = "board_bamboo" in equippedItemIds
+    val shortLevel = activeState.config.shortLevelNumber
+
+    val headerTitle = if (shortLevel != null) {
+        "${AppStrings.shortLudoTitle(lang)} ${formatCount(lang, shortLevel)}"
+    } else {
+        AppStrings.ludoTitle(lang)
+    }
+
+    val displayPlayerName = if (lang == AppLanguage.ENGLISH) {
+        "${currentPlayer.color.englishName} (${if (currentPlayer.kind == PlayerKind.BOT) "Bot" else "Player"})"
+    } else {
+        currentPlayer.name
+    }
 
     DeshiCourtyardBackground {
         Column(
@@ -122,26 +159,46 @@ fun LudoGameScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BanglaHeaderBar(
-                title = stringResource(R.string.ludo_title),
+                title = headerTitle,
                 coins = coins,
-                onBack = onBack,
+                onBack = handleBack,
                 trailing = {
-                    Surface(
-                        shape = CircleShape,
-                        color = CourtyardCard,
-                        border = BorderStroke(1.dp, CourtyardBorder),
-                        shadowElevation = 2.dp,
-                    ) {
-                        IconButton(
-                            onClick = { showRestartDialog = true },
-                            modifier = Modifier.testTag("ludo_restart_button"),
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = CourtyardCard,
+                            border = BorderStroke(1.dp, CourtyardBorder),
+                            shadowElevation = 2.dp,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "নতুন খেলা",
-                                tint = CourtyardInk,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            IconButton(
+                                onClick = { showRulesDialog = true },
+                                modifier = Modifier.testTag("ludo_rules_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                    contentDescription = AppStrings.rules(lang),
+                                    tint = CourtyardInk,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = CourtyardCard,
+                            border = BorderStroke(1.dp, CourtyardBorder),
+                            shadowElevation = 2.dp,
+                        ) {
+                            IconButton(
+                                onClick = { showRestartDialog = true },
+                                modifier = Modifier.testTag("ludo_restart_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = AppStrings.pick(lang, "নতুন খেলা", "Restart"),
+                                    tint = CourtyardInk,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
                         }
                     }
                 },
@@ -156,26 +213,83 @@ fun LudoGameScreen(
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // Visual muted feedback chip if sound is off
+                if (!soundEnabled) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = CourtyardCard,
+                        border = BorderStroke(1.dp, CourtyardBorder),
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.VolumeOff,
+                                contentDescription = null,
+                                tint = CourtyardInkSoft,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = AppStrings.soundOnVisual(lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CourtyardInkSoft,
+                            )
+                        }
+                    }
+                }
+
                 // Status message banner
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = currentPlayer.color.softColor(),
-                    border = BorderStroke(1.5.dp, currentPlayer.color.primaryColor().copy(alpha = 0.55f)),
+                    color = if (activeState.compulsoryEntryRequired && currentPlayer.kind == PlayerKind.HUMAN) {
+                        MarigoldLight
+                    } else {
+                        currentPlayer.color.softColor()
+                    },
+                    border = BorderStroke(
+                        width = if (activeState.compulsoryEntryRequired && currentPlayer.kind == PlayerKind.HUMAN) 2.dp else 1.5.dp,
+                        color = if (activeState.compulsoryEntryRequired && currentPlayer.kind == PlayerKind.HUMAN) {
+                            AltaTerracotta
+                        } else {
+                            currentPlayer.color.primaryColor().copy(alpha = 0.55f)
+                        },
+                    ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(currentPlayer.color.primaryColor()),
-                        )
+                        if (activeState.compulsoryEntryRequired && currentPlayer.kind == PlayerKind.HUMAN) {
+                            Icon(
+                                imageVector = Icons.Rounded.TouchApp,
+                                contentDescription = null,
+                                tint = AltaTerracotta,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(currentPlayer.color.primaryColor()),
+                            )
+                        }
                         Spacer(Modifier.width(8.dp))
+                        val statusText = if (activeState.compulsoryEntryRequired && currentPlayer.kind == PlayerKind.HUMAN) {
+                            AppStrings.pick(
+                                lang,
+                                "৬ পড়েছে! ঘরের ভেতর থেকে নিজের গুটি নির্বাচন করুন (বাধ্যতামূলক)",
+                                "Rolled 6! Tap a token inside your base to enter (mandatory)",
+                            )
+                        } else {
+                            activeState.lastEvent.message
+                        }
                         AnimatedContent(
-                            targetState = activeState.lastEvent.message,
+                            targetState = statusText,
                             label = "ludo_status_msg",
                             modifier = Modifier.weight(1f),
                         ) { msg ->
@@ -194,7 +308,8 @@ fun LudoGameScreen(
                                 color = MarigoldGold,
                             ) {
                                 Text(
-                                    text = "৬×${BanglaUtils.toBanglaDigits(activeState.consecutiveSixes)}",
+                                    text = if (lang == AppLanguage.BANGLA) "৬×${formatCount(lang, activeState.consecutiveSixes)}"
+                                    else "6×${activeState.consecutiveSixes}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CourtyardInk,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -209,19 +324,22 @@ fun LudoGameScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    val targetCount = activeState.config.targetFinishesOverride ?: activeState.config.tokensPerPlayer
                     activeState.players.forEachIndexed { idx, player ->
                         PlayerCompactChip(
                             player = player,
                             isActive = idx == activeState.currentPlayerIndex && !activeState.isGameOver,
+                            targetFinishes = targetCount,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
 
-                // 15x15 Ludo Board inside framed warm wooden-feel card
+                // Stationary 15x15 Ludo Board inside framed warm wooden/bamboo card (NEVER shakes/zooms/rotates)
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF7A4E2D),
+                    color = if (hasBambooBoard) Color(0xFF9C7E3D) else Color(0xFF7A4E2D),
+                    border = if (hasBambooBoard) BorderStroke(2.dp, Color(0xFFDDC57F)) else null,
                     shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -247,48 +365,57 @@ fun LudoGameScreen(
                     ) {
                         AnimatedDiceBox(
                             value = displayDice,
-                            rolling = isRolling,
-                            accentColor = currentPlayer.color.primaryColor(),
+                            rolling = isRolling && animationsEnabled,
+                            accentColor = if (hasRoyalDice) MarigoldGold else currentPlayer.color.primaryColor(),
+                            borderWidthDp = if (hasRoyalDice) 3.5f else 2.5f,
                             enabled = canRoll,
                             onClick = viewModel::onRollPressed,
                         )
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = currentPlayer.name,
+                                text = displayPlayerName,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = currentPlayer.color.primaryColor(),
                             )
                             Text(
                                 text = when {
-                                    isRolling -> "পাশা ঘুরছে..."
-                                    currentPlayer.kind == PlayerKind.BOT -> "কম্পিউটার ভাবছে..."
-                                    activeState.phase == TurnPhase.WAITING_FOR_ROLL -> "পাশায় ট্যাপ করুন বা বাটনে চাপুন"
-                                    activeState.phase == TurnPhase.WAITING_FOR_MOVE -> "উজ্জ্বল গুটিতে ট্যাপ করুন"
-                                    else -> "খেলা শেষ!"
+                                    isRolling -> AppStrings.pick(lang, "পাশা ঘুরছে...", "Rolling dice...")
+                                    currentPlayer.kind == PlayerKind.BOT -> AppStrings.pick(lang, "কম্পিউটার ভাবছে...", "Bot thinking...")
+                                    activeState.compulsoryEntryRequired && activeState.phase == TurnPhase.WAITING_FOR_MOVE ->
+                                        AppStrings.pick(lang, "বেইস থেকে গুটি বের করুন", "Select a base token to enter")
+                                    activeState.phase == TurnPhase.WAITING_FOR_ROLL ->
+                                        AppStrings.pick(lang, "পাশায় ট্যাপ করুন বা বাটনে চাপুন", "Tap the dice or Roll button")
+                                    activeState.phase == TurnPhase.WAITING_FOR_MOVE ->
+                                        AppStrings.pick(lang, "উজ্জ্বল গুটিতে ট্যাপ করুন", "Tap a highlighted token")
+                                    else -> AppStrings.pick(lang, "খেলা শেষ!", "Game over!")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CourtyardInkSoft,
                             )
                             if (activeState.phase == TurnPhase.WAITING_FOR_MOVE &&
                                 currentPlayer.kind == PlayerKind.HUMAN &&
-                                activeState.legalTokenIds.size > 1
+                                activeState.legalTokenIds.isNotEmpty()
                             ) {
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     activeState.legalTokenIds.forEach { tid ->
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = currentPlayer.color.softColor(),
-                                            border = BorderStroke(1.5.dp, currentPlayer.color.primaryColor()),
+                                            color = if (activeState.compulsoryEntryRequired) MarigoldLight else currentPlayer.color.softColor(),
+                                            border = BorderStroke(
+                                                1.5.dp,
+                                                if (activeState.compulsoryEntryRequired) AltaTerracotta else currentPlayer.color.primaryColor(),
+                                            ),
                                             modifier = Modifier
                                                 .clickable { viewModel.onTokenTapped(tid) }
                                                 .testTag("ludo_pick_token_$tid"),
                                         ) {
                                             Text(
-                                                text = "গুটি ${BanglaUtils.toBanglaDigits(tid + 1)}",
+                                                text = if (lang == AppLanguage.BANGLA) "গুটি ${formatCount(lang, tid + 1)}"
+                                                else "#${tid + 1}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = currentPlayer.color.primaryColor(),
+                                                color = if (activeState.compulsoryEntryRequired) AltaTerracotta else currentPlayer.color.primaryColor(),
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             )
                                         }
@@ -298,7 +425,7 @@ fun LudoGameScreen(
                         }
 
                         TactileActionButton(
-                            text = if (isRolling) "..." else "ঘোরান",
+                            text = if (isRolling) "..." else AppStrings.pick(lang, "ঘোরান", "Roll"),
                             enabled = canRoll,
                             onClick = viewModel::onRollPressed,
                             containerColor = currentPlayer.color.primaryColor(),
@@ -317,11 +444,54 @@ fun LudoGameScreen(
         }
     }
 
+    if (showRulesDialog) {
+        LudoRulesDialog(onDismiss = { showRulesDialog = false })
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            containerColor = CourtyardCard,
+            title = { Text(AppStrings.exitConfirmTitle(lang), style = MaterialTheme.typography.titleLarge) },
+            text = { Text(AppStrings.exitConfirmBody(lang), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExitDialog = false
+                        onBack()
+                    },
+                ) {
+                    Text(AppStrings.leave(lang), color = AltaTerracotta, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) {
+                    Text(AppStrings.stay(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
+
     if (showRestartDialog) {
         AlertDialog(
             onDismissRequest = { showRestartDialog = false },
-            title = { Text("নতুন খেলা শুরু করবেন?", style = MaterialTheme.typography.titleLarge) },
-            text = { Text("বর্তমান খেলাটি বাদ দিয়ে নতুন করে শুরু হবে।", style = MaterialTheme.typography.bodyMedium) },
+            containerColor = CourtyardCard,
+            title = {
+                Text(
+                    AppStrings.pick(lang, "নতুন খেলা শুরু করবেন?", "Start a new match?"),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    AppStrings.pick(
+                        lang,
+                        "বর্তমান খেলাটি বাদ দিয়ে নতুন করে শুরু হবে।",
+                        "Your current match will be replaced with a fresh board.",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -329,12 +499,16 @@ fun LudoGameScreen(
                         viewModel.startNewGame()
                     },
                 ) {
-                    Text("হ্যাঁ, নতুন শুরু", color = AltaTerracotta, fontWeight = FontWeight.Bold)
+                    Text(
+                        AppStrings.pick(lang, "হ্যাঁ, নতুন শুরু", "Yes, restart"),
+                        color = AltaTerracotta,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRestartDialog = false }) {
-                    Text("না")
+                    Text(AppStrings.no(lang))
                 }
             },
         )
@@ -354,9 +528,10 @@ fun LudoGameScreen(
 private fun PlayerCompactChip(
     player: LudoPlayer,
     isActive: Boolean,
+    targetFinishes: Int,
     modifier: Modifier = Modifier,
 ) {
-    val total = player.tokens.size
+    val lang = LocalAppLanguage.current
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -379,7 +554,7 @@ private fun PlayerCompactChip(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = player.color.displayName,
+                    text = if (lang == AppLanguage.BANGLA) player.color.displayName else player.color.englishName,
                     style = MaterialTheme.typography.labelSmall,
                     color = CourtyardInk,
                     fontWeight = FontWeight.Bold,
@@ -389,14 +564,18 @@ private fun PlayerCompactChip(
                     Spacer(Modifier.width(2.dp))
                     Icon(
                         imageVector = Icons.Rounded.SmartToy,
-                        contentDescription = "কম্পিউটার",
+                        contentDescription = AppStrings.pick(lang, "কম্পিউটার", "Bot"),
                         tint = CourtyardInkSoft,
                         modifier = Modifier.size(11.dp),
                     )
                 }
             }
             Text(
-                text = "ঘরে ${BanglaUtils.toBanglaDigits(player.finishedCount)}/${BanglaUtils.toBanglaDigits(total)}",
+                text = AppStrings.pick(
+                    lang,
+                    "ঘরে ${formatCount(lang, player.finishedCount)}/${formatCount(lang, targetFinishes)}",
+                    "Home ${player.finishedCount}/$targetFinishes",
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = CourtyardInkSoft,
             )
@@ -409,6 +588,7 @@ private fun AnimatedDiceBox(
     value: Int,
     rolling: Boolean,
     accentColor: Color,
+    borderWidthDp: Float,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -433,7 +613,7 @@ private fun AnimatedDiceBox(
             .testTag("ludo_dice_box"),
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFFFFFCF3),
-        border = BorderStroke(2.5.dp, accentColor),
+        border = BorderStroke(borderWidthDp.dp, accentColor),
         shadowElevation = 5.dp,
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
@@ -463,12 +643,55 @@ private fun AnimatedDiceBox(
 }
 
 @Composable
+private fun LudoRulesDialog(onDismiss: () -> Unit) {
+    val lang = LocalAppLanguage.current
+    val items = if (lang == AppLanguage.BANGLA) {
+        listOf(
+            "১. ৬ পড়লে এবং বেইসে গুটি থাকলে, নিজ হাতে বেইস থেকে গুটি বের করা বাধ্যতামূলক।",
+            "২. ৬ পড়লে, প্রতিপক্ষের গুটি কাটলে বা গুটি ঘরে পৌঁছালে বাড়তি দান পাবেন।",
+            "৩. পরপর তিনবার ৬ পড়লে শেষ দানটি বাতিল হবে এবং পালা বদলে যাবে।",
+            "৪. তারা চিহ্নিত ঘর ও শুরুর ঘর নিরাপদ — এখানে কেউ গুটি কাটতে পারে না।",
+            "৫. শর্ট লুডু মোডে নির্ধারিত সংখ্যক গুটি আগে ঘরে নিলেই লেভেল জিতবেন।",
+        )
+    } else {
+        listOf(
+            "1. Rolling a 6 while any token is at base makes entering a base token mandatory — tap it yourself.",
+            "2. Rolling 6, capturing an opponent, or reaching home grants a bonus turn.",
+            "3. Three consecutive 6s cancel the third roll and pass the turn.",
+            "4. Start squares and star squares are safe zones from capture.",
+            "5. In Short Ludo levels, finish the target token count first to unlock the next level.",
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CourtyardCard,
+        title = { Text(AppStrings.rules(lang), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items.forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = CourtyardInk)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(AppStrings.close(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
+            }
+        },
+    )
+}
+
+@Composable
 private fun LudoVictoryDialog(
     state: LudoGameState,
     coinReward: Int,
     onPlayAgain: () -> Unit,
     onExit: () -> Unit,
 ) {
+    val lang = LocalAppLanguage.current
     val winnerColor = state.winnerOrder.firstOrNull()
     val winner = state.players.firstOrNull { it.color == winnerColor }
     AlertDialog(
@@ -484,7 +707,7 @@ private fun LudoVictoryDialog(
         },
         title = {
             Text(
-                text = "খেলা শেষ!",
+                text = AppStrings.pick(lang, "খেলা শেষ!", "Match Complete!"),
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
             )
@@ -496,8 +719,9 @@ private fun LudoVictoryDialog(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (winner != null) {
+                    val wName = if (lang == AppLanguage.BANGLA) winner.name else winner.color.englishName
                     Text(
-                        text = "${winner.name} প্রথম হয়েছেন!",
+                        text = AppStrings.pick(lang, "$wName প্রথম হয়েছেন!", "$wName takes 1st place!"),
                         style = MaterialTheme.typography.titleMedium,
                         color = winner.color.primaryColor(),
                         textAlign = TextAlign.Center,
@@ -521,7 +745,11 @@ private fun LudoVictoryDialog(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "+${BanglaUtils.toBanglaDigits(coinReward)} কয়েন পেয়েছেন!",
+                                text = AppStrings.pick(
+                                    lang,
+                                    "+${formatCount(lang, coinReward)} কয়েন পেয়েছেন!",
+                                    "+$coinReward coins earned!",
+                                ),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = CourtyardInk,
                             )
@@ -530,8 +758,9 @@ private fun LudoVictoryDialog(
                 }
                 state.winnerOrder.forEachIndexed { idx, color ->
                     val p = state.players.firstOrNull { it.color == color } ?: return@forEachIndexed
+                    val pName = if (lang == AppLanguage.BANGLA) p.name else p.color.englishName
                     Text(
-                        text = "${BanglaUtils.toBanglaDigits(idx + 1)}. ${p.name}",
+                        text = "${formatCount(lang, idx + 1)}. $pName",
                         style = MaterialTheme.typography.bodyMedium,
                         color = CourtyardInkSoft,
                     )
@@ -540,14 +769,14 @@ private fun LudoVictoryDialog(
         },
         confirmButton = {
             TactileActionButton(
-                text = "আবার খেলুন",
+                text = AppStrings.pick(lang, "আবার খেলুন", "Play Again"),
                 onClick = onPlayAgain,
                 containerColor = PaddyGreen,
             )
         },
         dismissButton = {
             TextButton(onClick = onExit) {
-                Text("হোমে ফিরুন", color = CourtyardInkSoft)
+                Text(AppStrings.pick(lang, "হোমে ফিরুন", "Home"), color = CourtyardInkSoft)
             }
         },
     )

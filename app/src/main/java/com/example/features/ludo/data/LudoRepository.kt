@@ -20,9 +20,11 @@ import org.json.JSONObject
 
 interface LudoRepository {
     val hasSavedGame: Flow<Boolean>
+    val completedShortLevels: Flow<Set<Int>>
     suspend fun saveGame(state: LudoGameState)
     suspend fun loadSavedGame(): LudoGameState?
     suspend fun clearSavedGame()
+    suspend fun markShortLevelCompleted(levelNumber: Int)
 }
 
 class LocalLudoRepository(
@@ -31,6 +33,21 @@ class LocalLudoRepository(
 
     override val hasSavedGame: Flow<Boolean> = storage.observeString(GameConstants.KEY_LUDO_SAVE)
         .map { raw -> !raw.isNullOrBlank() }
+
+    override val completedShortLevels: Flow<Set<Int>> = storage.observeString(KEY_SHORT_LEVELS)
+        .map { raw ->
+            if (raw.isNullOrBlank()) emptySet()
+            else raw.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+        }
+
+    override suspend fun markShortLevelCompleted(levelNumber: Int) {
+        val current = storage.getString(KEY_SHORT_LEVELS)
+            ?.split(",")?.mapNotNull { it.toIntOrNull() }?.toMutableSet()
+            ?: mutableSetOf()
+        if (current.add(levelNumber)) {
+            storage.putString(KEY_SHORT_LEVELS, current.sorted().joinToString(","))
+        }
+    }
 
     override suspend fun saveGame(state: LudoGameState) {
         if (state.isGameOver) {
@@ -61,6 +78,8 @@ class LocalLudoRepository(
             put("playerCount", state.config.playerCount)
             put("quickMode", state.config.quickMode)
             put("botDifficulty", state.config.botDifficulty.name)
+            put("shortLevelNumber", state.config.shortLevelNumber ?: -1)
+            put("targetFinishesOverride", state.config.targetFinishesOverride ?: -1)
         }
         root.put("config", cfg)
         val playersArr = JSONArray()
@@ -89,6 +108,7 @@ class LocalLudoRepository(
         root.put("consecutiveSixes", state.consecutiveSixes)
         root.put("phase", state.phase.name)
         root.put("legalTokenIds", JSONArray(state.legalTokenIds))
+        root.put("compulsoryEntryRequired", state.compulsoryEntryRequired)
         root.put("winnerOrder", JSONArray(state.winnerOrder.map { it.name }))
         root.put("turnNumber", state.turnNumber)
         root.put("eventMessage", state.lastEvent.message)
@@ -99,11 +119,15 @@ class LocalLudoRepository(
     private fun decode(raw: String): LudoGameState {
         val root = JSONObject(raw)
         val cfgObj = root.getJSONObject("config")
+        val shortLvl = cfgObj.optInt("shortLevelNumber", -1)
+        val targetOv = cfgObj.optInt("targetFinishesOverride", -1)
         val config = LudoConfig(
             mode = LudoMode.valueOf(cfgObj.getString("mode")),
             playerCount = cfgObj.getInt("playerCount"),
             quickMode = cfgObj.getBoolean("quickMode"),
             botDifficulty = BotDifficulty.valueOf(cfgObj.getString("botDifficulty")),
+            shortLevelNumber = if (shortLvl > 0) shortLvl else null,
+            targetFinishesOverride = if (targetOv > 0) targetOv else null,
         )
         val playersArr = root.getJSONArray("players")
         val players = (0 until playersArr.length()).map { i ->
@@ -140,6 +164,7 @@ class LocalLudoRepository(
             consecutiveSixes = root.optInt("consecutiveSixes", 0),
             phase = TurnPhase.valueOf(root.getString("phase")),
             legalTokenIds = legalIds,
+            compulsoryEntryRequired = root.optBoolean("compulsoryEntryRequired", false),
             winnerOrder = winners,
             turnNumber = root.optInt("turnNumber", 1),
             lastEvent = LudoEvent(
@@ -149,5 +174,9 @@ class LocalLudoRepository(
                 nonce = 1L,
             ),
         )
+    }
+
+    companion object {
+        const val KEY_SHORT_LEVELS = "ludo_short_completed_levels"
     }
 }

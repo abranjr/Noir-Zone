@@ -12,6 +12,7 @@ import com.example.features.quiz.data.LocalQuizRepository
 import com.example.features.quiz.data.QuizRepository
 import com.example.features.word.data.LocalWordRepository
 import com.example.features.word.data.WordRepository
+import com.example.shared.repository.HubRepository
 import com.example.shared.repository.LocalSettingsRepository
 import com.example.shared.repository.LocalWalletRepository
 import com.example.shared.repository.SettingsRepository
@@ -46,6 +47,10 @@ class AppContainer(context: Context) {
 
     val settingsRepository: SettingsRepository by lazy {
         LocalSettingsRepository(storage)
+    }
+
+    val hubRepository: HubRepository by lazy {
+        HubRepository(storage, walletRepository)
     }
 
     val ludoRepository: LudoRepository by lazy {

@@ -1,11 +1,13 @@
 package com.example.features.quiz.domain
 
 import com.example.core.util.BanglaUtils
+import com.example.shared.model.GameDifficulty
 import kotlin.random.Random
 
 /**
  * Pure-Kotlin 100% offline procedural quiz generator producing endless unique
- * Bangla questions across Bangladesh, General Knowledge, Science, and Sports.
+ * Bangla questions across Bangladesh, General Knowledge, Science, and Sports,
+ * scaled across EASY, MEDIUM, and HARD difficulty levels.
  */
 object UnlimitedQuizGenerator {
 
@@ -14,14 +16,15 @@ object UnlimitedQuizGenerator {
     fun nextQuestion(
         category: QuizCategory? = null,
         random: Random = Random.Default,
+        difficulty: GameDifficulty = GameDifficulty.MEDIUM,
     ): QuizQuestion {
         val target = category ?: QuizCategory.entries[random.nextInt(QuizCategory.entries.size)]
         counter++
         return when (target) {
-            QuizCategory.BANGLADESH -> generateBangladeshQuestion(random)
-            QuizCategory.GENERAL -> generateGeneralQuestion(random)
-            QuizCategory.SCIENCE -> generateScienceQuestion(random)
-            QuizCategory.SPORTS -> generateSportsQuestion(random)
+            QuizCategory.BANGLADESH -> generateBangladeshQuestion(random, difficulty)
+            QuizCategory.GENERAL -> generateGeneralQuestion(random, difficulty)
+            QuizCategory.SCIENCE -> generateScienceQuestion(random, difficulty)
+            QuizCategory.SPORTS -> generateSportsQuestion(random, difficulty)
         }
     }
 
@@ -34,15 +37,20 @@ object UnlimitedQuizGenerator {
         correct: String,
         distractors: List<String>,
         random: Random,
+        clueBn: String = "",
+        clueEn: String = "",
     ): QuizQuestion {
         val uniqueWrong = distractors.filter { it != correct }.distinct().shuffled(random).take(3)
         val options = (uniqueWrong + correct).shuffled(random)
+        val firstChar = correct.firstOrNull()?.toString() ?: ""
         return QuizQuestion(
             id = id,
             category = category,
             question = question,
             options = options,
             answerIndex = options.indexOf(correct),
+            clueBn = clueBn.ifBlank { "সঠিক উত্তরটি '$firstChar' দিয়ে শুরু হয়েছে এবং এটি ${category.title} বিষয়ক।" },
+            clueEn = clueEn.ifBlank { "Look closely at the ${category.englishTitle} clue; answer starts with '$firstChar'." },
         )
     }
 
@@ -68,8 +76,12 @@ object UnlimitedQuizGenerator {
         return correctStr to wrongs.map { "${BanglaUtils.toBanglaDigits(it)}$unitSuffix" }
     }
 
-    private fun generateBangladeshQuestion(random: Random): QuizQuestion {
-        val pick = random.nextInt(5)
+    private fun generateBangladeshQuestion(random: Random, difficulty: GameDifficulty): QuizQuestion {
+        val pick = when (difficulty) {
+            GameDifficulty.EASY -> random.nextInt(3)
+            GameDifficulty.MEDIUM -> random.nextInt(5)
+            GameDifficulty.HARD -> random.nextInt(1, 5)
+        }
         return when (pick) {
             0 -> {
                 val pairs = listOf(
@@ -195,8 +207,12 @@ object UnlimitedQuizGenerator {
         }
     }
 
-    private fun generateGeneralQuestion(random: Random): QuizQuestion {
-        val pick = random.nextInt(5)
+    private fun generateGeneralQuestion(random: Random, difficulty: GameDifficulty): QuizQuestion {
+        val pick = when (difficulty) {
+            GameDifficulty.EASY -> random.nextInt(3)
+            GameDifficulty.MEDIUM -> random.nextInt(5)
+            GameDifficulty.HARD -> listOf(0, 3, 4).random(random)
+        }
         return when (pick) {
             0 -> {
                 val capitals = listOf(
@@ -273,9 +289,12 @@ object UnlimitedQuizGenerator {
                 )
             }
             3 -> {
-                // Arithmetic mental quiz
-                val a = random.nextInt(12, 85)
-                val b = random.nextInt(6, 45)
+                // Arithmetic mental quiz scaled by difficulty
+                val (a, b) = when (difficulty) {
+                    GameDifficulty.EASY -> random.nextInt(5, 25) to random.nextInt(2, 15)
+                    GameDifficulty.MEDIUM -> random.nextInt(12, 85) to random.nextInt(6, 45)
+                    GameDifficulty.HARD -> random.nextInt(45, 190) to random.nextInt(18, 95)
+                }
                 val isAdd = random.nextBoolean()
                 val result = if (isAdd) a + b else maxOf(a, b) - minOf(a, b)
                 val op = if (isAdd) "+" else "−"
@@ -289,6 +308,8 @@ object UnlimitedQuizGenerator {
                     correct,
                     wrongs,
                     random,
+                    clueBn = "শেষ অঙ্কটি হিসাব করলেই সঠিক অপশন সহজে আলাদা করতে পারবেন।",
+                    clueEn = "Check the last digit first to narrow down the right option.",
                 )
             }
             else -> {
@@ -310,8 +331,12 @@ object UnlimitedQuizGenerator {
         }
     }
 
-    private fun generateScienceQuestion(random: Random): QuizQuestion {
-        val pick = random.nextInt(4)
+    private fun generateScienceQuestion(random: Random, difficulty: GameDifficulty): QuizQuestion {
+        val pick = when (difficulty) {
+            GameDifficulty.EASY -> random.nextInt(2)
+            GameDifficulty.MEDIUM -> random.nextInt(3)
+            GameDifficulty.HARD -> random.nextInt(4)
+        }
         return when (pick) {
             0 -> {
                 val symbols = listOf(
@@ -395,8 +420,12 @@ object UnlimitedQuizGenerator {
         }
     }
 
-    private fun generateSportsQuestion(random: Random): QuizQuestion {
-        val pick = random.nextInt(4)
+    private fun generateSportsQuestion(random: Random, difficulty: GameDifficulty): QuizQuestion {
+        val pick = when (difficulty) {
+            GameDifficulty.EASY -> listOf(0, 2, 3).random(random)
+            GameDifficulty.MEDIUM -> random.nextInt(4)
+            GameDifficulty.HARD -> listOf(0, 1, 3).random(random)
+        }
         return when (pick) {
             0 -> {
                 // Legal balls in N cricket overs

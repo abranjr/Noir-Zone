@@ -1,6 +1,7 @@
 package com.example.shared.repository
 
 import com.example.core.data.GameStorageRepository
+import com.example.core.i18n.AppLanguage
 import com.example.shared.model.AppSettings
 import com.example.shared.model.GameConstants
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +12,12 @@ interface SettingsRepository {
     suspend fun setSoundEnabled(enabled: Boolean)
     suspend fun setMusicEnabled(enabled: Boolean)
     suspend fun setVibrationEnabled(enabled: Boolean)
+    suspend fun setAnimationsEnabled(enabled: Boolean)
+    suspend fun setLanguage(language: AppLanguage)
+    suspend fun setQuizTimerEnabled(enabled: Boolean)
+    suspend fun setQuizQuestionCount(count: Int)
+    suspend fun setWordTimerEnabled(enabled: Boolean)
+    suspend fun setPlayerName(name: String)
     suspend fun resetAllProgress()
 }
 
@@ -19,14 +26,30 @@ class LocalSettingsRepository(
 ) : SettingsRepository {
 
     override val settings: Flow<AppSettings> = combine(
-        storage.observeString(GameConstants.KEY_SOUND),
-        storage.observeString(GameConstants.KEY_MUSIC),
-        storage.observeString(GameConstants.KEY_VIBRATION),
-    ) { sound, music, vibration ->
+        combine(
+            storage.observeString(GameConstants.KEY_SOUND),
+            storage.observeString(GameConstants.KEY_MUSIC),
+            storage.observeString(GameConstants.KEY_VIBRATION),
+            storage.observeString(GameConstants.KEY_ANIMATIONS),
+        ) { s, m, v, a -> listOf(s, m, v, a) },
+        combine(
+            storage.observeString(GameConstants.KEY_LANGUAGE),
+            storage.observeString(GameConstants.KEY_QUIZ_TIMER),
+            storage.observeString(GameConstants.KEY_QUIZ_COUNT),
+            storage.observeString(GameConstants.KEY_WORD_TIMER),
+            storage.observeString(GameConstants.KEY_PLAYER_NAME),
+        ) { lang, qt, qc, wt, name -> listOf(lang, qt, qc, wt, name) },
+    ) { part1, part2 ->
         AppSettings(
-            soundEnabled = sound?.toBooleanStrictOrNull() ?: true,
-            musicEnabled = music?.toBooleanStrictOrNull() ?: false,
-            vibrationEnabled = vibration?.toBooleanStrictOrNull() ?: true,
+            soundEnabled = part1[0]?.toBooleanStrictOrNull() ?: true,
+            musicEnabled = part1[1]?.toBooleanStrictOrNull() ?: false,
+            vibrationEnabled = part1[2]?.toBooleanStrictOrNull() ?: true,
+            animationsEnabled = part1[3]?.toBooleanStrictOrNull() ?: true,
+            language = if (part2[0] == AppLanguage.ENGLISH.code) AppLanguage.ENGLISH else AppLanguage.BANGLA,
+            quizTimerEnabled = part2[1]?.toBooleanStrictOrNull() ?: true,
+            quizQuestionCount = part2[2]?.toIntOrNull()?.coerceIn(5, 15) ?: 10,
+            wordTimerEnabled = part2[3]?.toBooleanStrictOrNull() ?: false,
+            playerName = part2[4]?.takeIf { it.isNotBlank() } ?: "খেলোয়াড়",
         )
     }
 
@@ -42,14 +65,45 @@ class LocalSettingsRepository(
         storage.putString(GameConstants.KEY_VIBRATION, enabled.toString())
     }
 
+    override suspend fun setAnimationsEnabled(enabled: Boolean) {
+        storage.putString(GameConstants.KEY_ANIMATIONS, enabled.toString())
+    }
+
+    override suspend fun setLanguage(language: AppLanguage) {
+        storage.putString(GameConstants.KEY_LANGUAGE, language.code)
+    }
+
+    override suspend fun setQuizTimerEnabled(enabled: Boolean) {
+        storage.putString(GameConstants.KEY_QUIZ_TIMER, enabled.toString())
+    }
+
+    override suspend fun setQuizQuestionCount(count: Int) {
+        storage.putString(GameConstants.KEY_QUIZ_COUNT, count.coerceIn(5, 15).toString())
+    }
+
+    override suspend fun setWordTimerEnabled(enabled: Boolean) {
+        storage.putString(GameConstants.KEY_WORD_TIMER, enabled.toString())
+    }
+
+    override suspend fun setPlayerName(name: String) {
+        val cleaned = name.trim().take(24)
+        if (cleaned.isNotEmpty()) {
+            storage.putString(GameConstants.KEY_PLAYER_NAME, cleaned)
+        }
+    }
+
     override suspend fun resetAllProgress() {
         val sound = storage.getString(GameConstants.KEY_SOUND) ?: "true"
         val music = storage.getString(GameConstants.KEY_MUSIC) ?: "false"
         val vibration = storage.getString(GameConstants.KEY_VIBRATION) ?: "true"
+        val anim = storage.getString(GameConstants.KEY_ANIMATIONS) ?: "true"
+        val lang = storage.getString(GameConstants.KEY_LANGUAGE) ?: AppLanguage.BANGLA.code
         storage.clearAll()
         storage.putString(GameConstants.KEY_COINS, GameConstants.INITIAL_COINS.toString())
         storage.putString(GameConstants.KEY_SOUND, sound)
         storage.putString(GameConstants.KEY_MUSIC, music)
         storage.putString(GameConstants.KEY_VIBRATION, vibration)
+        storage.putString(GameConstants.KEY_ANIMATIONS, anim)
+        storage.putString(GameConstants.KEY_LANGUAGE, lang)
     }
 }

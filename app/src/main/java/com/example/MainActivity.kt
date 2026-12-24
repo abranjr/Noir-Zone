@@ -4,9 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.core.di.AppContainer
+import com.example.core.i18n.LocalAppLanguage
 import com.example.navigation.NoirZoneNavHost
+import com.example.shared.model.AppSettings
 import com.example.ui.theme.NoirZoneTheme
 import kotlinx.coroutines.launch
 
@@ -20,6 +25,7 @@ class MainActivity : ComponentActivity() {
 
         // Keep synthesized sound/music/vibration manager synced with persisted user settings
         lifecycleScope.launch {
+            container.hubRepository.refresh()
             container.settingsRepository.settings.collect { prefs ->
                 container.soundManager.updateSettings(
                     sound = prefs.soundEnabled,
@@ -31,8 +37,13 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            NoirZoneTheme {
-                NoirZoneNavHost(container = container)
+            val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(
+                initialValue = AppSettings(),
+            )
+            CompositionLocalProvider(LocalAppLanguage provides settings.language) {
+                NoirZoneTheme {
+                    NoirZoneNavHost(container = container)
+                }
             }
         }
     }
