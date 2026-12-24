@@ -1,0 +1,6 @@
+{
+  "name": "Noir Zone",
+  "description": "সম্পূর্ণ অফলাইন ৩-ইন-১ বাংলা গেম: লুডু, কুইজ ও বাংলা শব্দ ধাঁধা।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
