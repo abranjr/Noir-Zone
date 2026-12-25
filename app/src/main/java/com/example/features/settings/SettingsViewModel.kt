@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.audio.SoundFeedbackManager
 import com.example.core.i18n.AppLanguage
+import com.example.core.theme.SeasonalThemeId
 import com.example.shared.model.AppSettings
 import com.example.shared.model.GameConstants
 import com.example.shared.repository.HubRepository
@@ -77,6 +78,16 @@ class SettingsViewModel(
     fun toggleWordTimer(enabled: Boolean) {
         soundManager.playTap()
         viewModelScope.launch { settingsRepository.setWordTimerEnabled(enabled) }
+    }
+
+    fun toggleAutoSeasonalTheme(enabled: Boolean) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setAutoSeasonalTheme(enabled) }
+    }
+
+    fun setSeasonalThemeId(theme: SeasonalThemeId) {
+        soundManager.playTap()
+        viewModelScope.launch { settingsRepository.setSeasonalThemeId(theme) }
     }
 
     suspend fun exportBackup(): String = hubRepository.exportBackupJson()

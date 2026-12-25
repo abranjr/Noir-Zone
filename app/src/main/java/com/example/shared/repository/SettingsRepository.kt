@@ -2,6 +2,7 @@ package com.example.shared.repository
 
 import com.example.core.data.GameStorageRepository
 import com.example.core.i18n.AppLanguage
+import com.example.core.theme.SeasonalThemeId
 import com.example.shared.model.AppSettings
 import com.example.shared.model.GameConstants
 import com.example.shared.model.LudoBoardTheme
@@ -20,6 +21,8 @@ interface SettingsRepository {
     suspend fun setWordTimerEnabled(enabled: Boolean)
     suspend fun setPlayerName(name: String)
     suspend fun setLudoBoardTheme(theme: LudoBoardTheme)
+    suspend fun setAutoSeasonalTheme(enabled: Boolean)
+    suspend fun setSeasonalThemeId(theme: SeasonalThemeId)
     suspend fun resetAllProgress()
 }
 
@@ -42,7 +45,11 @@ class LocalSettingsRepository(
             storage.observeString(GameConstants.KEY_WORD_TIMER),
             storage.observeString(GameConstants.KEY_PLAYER_NAME),
         ) { lang, qt, qc, wt, name -> listOf(lang, qt, qc, wt, name) },
-    ) { part1, part2 ->
+        combine(
+            storage.observeString(GameConstants.KEY_AUTO_SEASONAL_THEME),
+            storage.observeString(GameConstants.KEY_SEASONAL_THEME_ID),
+        ) { autoS, sId -> autoS to sId },
+    ) { part1, part2, seasonal ->
         AppSettings(
             soundEnabled = part1[0]?.toBooleanStrictOrNull() ?: true,
             musicEnabled = part1[1]?.toBooleanStrictOrNull() ?: false,
@@ -54,6 +61,8 @@ class LocalSettingsRepository(
             wordTimerEnabled = part2[3]?.toBooleanStrictOrNull() ?: false,
             playerName = part2[4]?.takeIf { it.isNotBlank() } ?: "খেলোয়াড়",
             ludoBoardTheme = LudoBoardTheme.fromId(part1[4]),
+            autoSeasonalTheme = seasonal.first?.toBooleanStrictOrNull() ?: true,
+            seasonalThemeId = SeasonalThemeId.fromId(seasonal.second),
         )
     }
 
@@ -100,6 +109,14 @@ class LocalSettingsRepository(
         storage.putString(GameConstants.KEY_LUDO_BOARD_THEME, theme.id)
     }
 
+    override suspend fun setAutoSeasonalTheme(enabled: Boolean) {
+        storage.putString(GameConstants.KEY_AUTO_SEASONAL_THEME, enabled.toString())
+    }
+
+    override suspend fun setSeasonalThemeId(theme: SeasonalThemeId) {
+        storage.putString(GameConstants.KEY_SEASONAL_THEME_ID, theme.id)
+    }
+
     override suspend fun resetAllProgress() {
         val sound = storage.getString(GameConstants.KEY_SOUND) ?: "true"
         val music = storage.getString(GameConstants.KEY_MUSIC) ?: "false"
@@ -107,6 +124,8 @@ class LocalSettingsRepository(
         val anim = storage.getString(GameConstants.KEY_ANIMATIONS) ?: "true"
         val lang = storage.getString(GameConstants.KEY_LANGUAGE) ?: AppLanguage.BANGLA.code
         val boardTheme = storage.getString(GameConstants.KEY_LUDO_BOARD_THEME) ?: LudoBoardTheme.DESHI_COURTYARD.id
+        val autoSeasonal = storage.getString(GameConstants.KEY_AUTO_SEASONAL_THEME) ?: "true"
+        val seasonalId = storage.getString(GameConstants.KEY_SEASONAL_THEME_ID) ?: SeasonalThemeId.AUTO.id
         storage.clearAll()
         storage.putString(GameConstants.KEY_COINS, GameConstants.INITIAL_COINS.toString())
         storage.putString(GameConstants.KEY_SOUND, sound)
@@ -115,5 +134,7 @@ class LocalSettingsRepository(
         storage.putString(GameConstants.KEY_ANIMATIONS, anim)
         storage.putString(GameConstants.KEY_LANGUAGE, lang)
         storage.putString(GameConstants.KEY_LUDO_BOARD_THEME, boardTheme)
+        storage.putString(GameConstants.KEY_AUTO_SEASONAL_THEME, autoSeasonal)
+        storage.putString(GameConstants.KEY_SEASONAL_THEME_ID, seasonalId)
     }
 }

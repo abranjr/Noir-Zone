@@ -6,6 +6,7 @@ import com.example.core.audio.SoundFeedbackManager
 import com.example.core.data.AppDatabase
 import com.example.core.data.GameStorageRepository
 import com.example.core.data.RoomGameStorageRepository
+import com.example.core.multiplayer.MultiplayerRoomManager
 import com.example.features.ludo.data.LocalLudoRepository
 import com.example.features.ludo.data.LudoRepository
 import com.example.features.quiz.data.LocalQuizRepository
@@ -63,5 +64,9 @@ class AppContainer(context: Context) {
 
     val wordRepository: WordRepository by lazy {
         LocalWordRepository(appContext, storage)
+    }
+
+    val roomManager: MultiplayerRoomManager by lazy {
+        MultiplayerRoomManager(appContext)
     }
 }

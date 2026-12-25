@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -135,6 +136,15 @@ internal fun DrawScope.drawDeshiBoardStatic(
         drawLine(notchColor, Offset(x, boardOrigin.y + boardSide + boardOrigin.y * 0.28f), Offset(x, bodyH), strokeWidth = notchStroke)
         drawLine(notchColor, Offset(0f, y), Offset(boardOrigin.x * 0.72f, y), strokeWidth = notchStroke)
         drawLine(notchColor, Offset(boardOrigin.x + boardSide + boardOrigin.x * 0.28f, y), Offset(w, y), strokeWidth = notchStroke)
+    }
+
+    // Subtle Shital Pati woven reed mat strip tucked inside the bamboo frame
+    val matStep = (w * 0.024f).coerceAtLeast(7f)
+    val matColor = frameLight.copy(alpha = 0.22f)
+    var mx = boardOrigin.x - w * 0.02f
+    while (mx < boardOrigin.x + boardSide + w * 0.02f) {
+        drawLine(matColor, Offset(mx, boardOrigin.y * 0.45f), Offset(mx, boardOrigin.y + boardSide + boardOrigin.y * 0.55f), strokeWidth = 1f)
+        mx += matStep
     }
 
     // Inner bright rim highlight
@@ -266,34 +276,27 @@ private fun DrawScope.drawDeshiYard(
         style = Stroke(width = (cell * 0.055f).coerceAtLeast(1.8f)),
     )
 
-    // Subtle traditional alpona petal ring at the center of the yard
-    val yardCenter = Offset(left + yardSize * 0.5f, top + yardSize * 0.5f)
-    val motifR = cell * 1.48f
-    for (i in 0 until 8) {
-        rotate(degrees = i * 45f, pivot = yardCenter) {
-            val petal = Path().apply {
-                moveTo(yardCenter.x, yardCenter.y - motifR * 0.26f)
-                cubicTo(
-                    yardCenter.x - motifR * 0.24f, yardCenter.y - motifR * 0.60f,
-                    yardCenter.x - motifR * 0.14f, yardCenter.y - motifR * 0.96f,
-                    yardCenter.x, yardCenter.y - motifR,
-                )
-                cubicTo(
-                    yardCenter.x + motifR * 0.14f, yardCenter.y - motifR * 0.96f,
-                    yardCenter.x + motifR * 0.24f, yardCenter.y - motifR * 0.60f,
-                    yardCenter.x, yardCenter.y - motifR * 0.26f,
-                )
-                close()
-            }
-            drawPath(petal, color = tone.alpona.copy(alpha = 0.36f))
-        }
-    }
-    drawCircle(
-        color = tone.alpona.copy(alpha = 0.55f),
-        radius = motifR * 0.26f,
-        center = yardCenter,
-        style = Stroke(width = (cell * 0.032f).coerceAtLeast(1.0f)),
+    // Traditional Nakshi Kantha dashed stitch inner frame around the yard
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.65f),
+        topLeft = Offset(ix0 + cell * 0.08f, iy0 + cell * 0.08f),
+        size = Size(innerS - cell * 0.16f, innerS - cell * 0.16f),
+        cornerRadius = CornerRadius(innerCorner * 0.85f, innerCorner * 0.85f),
+        style = Stroke(
+            width = (cell * 0.036f).coerceAtLeast(1.2f),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(cell * 0.22f, cell * 0.14f), 0f),
+        ),
     )
+
+    // Distinct Bengali folk-art emblem centered cleanly between the 4 clear pawn seats
+    val yardCenter = Offset(left + yardSize * 0.5f, top + yardSize * 0.5f)
+    val motifR = cell * 0.86f
+    when (color) {
+        LudoColor.RED -> drawLotusMotif(yardCenter, motifR, tone)
+        LudoColor.GREEN -> drawPeacockMotif(yardCenter, motifR, tone)
+        LudoColor.BLUE -> drawFishMotif(yardCenter, motifR, tone)
+        LudoColor.YELLOW -> drawPaddySheafMotif(yardCenter, motifR, tone)
+    }
 
     // Crisp recessed base seats matching exact LudoBoardGeometry.basePositions
     LudoBoardGeometry.basePositions.getValue(color).forEach { pos ->
@@ -332,12 +335,139 @@ private fun DrawScope.drawDeshiPaperTile(
         size = Size(s, s),
         cornerRadius = cr,
     )
+    // Delicate Nakshi Kantha running-stitch border on printed-cloth squares
     drawRoundRect(
         color = border,
         topLeft = Offset(topLeft.x + gap, topLeft.y + gap),
         size = Size(s, s),
         cornerRadius = cr,
-        style = Stroke(width = (cell * 0.030f).coerceAtLeast(1.0f)),
+        style = Stroke(
+            width = (cell * 0.030f).coerceAtLeast(1.0f),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(cell * 0.16f, cell * 0.10f), 0f),
+        ),
+    )
+}
+
+private fun DrawScope.drawLotusMotif(center: Offset, r: Float, tone: DeshiBoardPalette.DeshiTone) {
+    val petals = listOf(-48f, -24f, 0f, 24f, 48f)
+    petals.forEachIndexed { idx, deg ->
+        rotate(degrees = deg, pivot = Offset(center.x, center.y + r * 0.28f)) {
+            val scale = if (idx == 2) 1.0f else if (idx == 1 || idx == 3) 0.88f else 0.74f
+            val p = Path().apply {
+                moveTo(center.x, center.y + r * 0.24f)
+                cubicTo(
+                    center.x - r * 0.26f * scale, center.y - r * 0.08f,
+                    center.x - r * 0.18f * scale, center.y - r * 0.56f * scale,
+                    center.x, center.y - r * 0.74f * scale,
+                )
+                cubicTo(
+                    center.x + r * 0.18f * scale, center.y - r * 0.56f * scale,
+                    center.x + r * 0.26f * scale, center.y - r * 0.08f,
+                    center.x, center.y + r * 0.24f,
+                )
+                close()
+            }
+            drawPath(p, color = tone.alpona.copy(alpha = 0.78f))
+            drawPath(p, color = tone.primary.copy(alpha = 0.55f), style = Stroke(width = (r * 0.045f).coerceAtLeast(1.1f)))
+        }
+    }
+    // Lotus water cradle arc
+    val baseArc = Path().apply {
+        moveTo(center.x - r * 0.62f, center.y + r * 0.30f)
+        quadraticTo(center.x, center.y + r * 0.62f, center.x + r * 0.62f, center.y + r * 0.30f)
+    }
+    drawPath(baseArc, color = tone.primary.copy(alpha = 0.62f), style = Stroke(width = (r * 0.06f).coerceAtLeast(1.4f), cap = StrokeCap.Round))
+}
+
+private fun DrawScope.drawPeacockMotif(center: Offset, r: Float, tone: DeshiBoardPalette.DeshiTone) {
+    // Graceful fan tail plumes behind the peacock silhouette
+    listOf(-65f, -38f, -10f, 18f, 45f).forEach { deg ->
+        rotate(degrees = deg, pivot = Offset(center.x - r * 0.08f, center.y + r * 0.20f)) {
+            drawOval(
+                color = tone.alpona.copy(alpha = 0.68f),
+                topLeft = Offset(center.x - r * 0.12f, center.y - r * 0.72f),
+                size = Size(r * 0.24f, r * 0.80f),
+            )
+            drawCircle(
+                color = DeshiBoardPalette.MarigoldRich.copy(alpha = 0.65f),
+                radius = r * 0.075f,
+                center = Offset(center.x, center.y - r * 0.54f),
+            )
+            drawCircle(
+                color = tone.dark.copy(alpha = 0.55f),
+                radius = r * 0.036f,
+                center = Offset(center.x, center.y - r * 0.54f),
+            )
+        }
+    }
+    // Peacock body & neck
+    val body = Path().apply {
+        moveTo(center.x - r * 0.28f, center.y + r * 0.42f)
+        cubicTo(center.x - r * 0.32f, center.y + r * 0.02f, center.x - r * 0.08f, center.y - r * 0.14f, center.x - r * 0.18f, center.y - r * 0.36f)
+        cubicTo(center.x - r * 0.22f, center.y - r * 0.50f, center.x + r * 0.04f, center.y - r * 0.50f, center.x - r * 0.02f, center.y - r * 0.30f)
+        cubicTo(center.x - r * 0.06f, center.y - r * 0.10f, center.x + r * 0.22f, center.y + r * 0.12f, center.x - r * 0.08f, center.y + r * 0.44f)
+        close()
+    }
+    drawPath(body, color = tone.primary.copy(alpha = 0.72f))
+    drawCircle(color = DeshiBoardPalette.PaperBase, radius = r * 0.04f, center = Offset(center.x - r * 0.12f, center.y - r * 0.38f))
+}
+
+private fun DrawScope.drawFishMotif(center: Offset, r: Float, tone: DeshiBoardPalette.DeshiTone) {
+    val body = Path().apply {
+        moveTo(center.x - r * 0.62f, center.y)
+        cubicTo(center.x - r * 0.28f, center.y - r * 0.50f, center.x + r * 0.30f, center.y - r * 0.46f, center.x + r * 0.52f, center.y)
+        cubicTo(center.x + r * 0.30f, center.y + r * 0.46f, center.x - r * 0.28f, center.y + r * 0.50f, center.x - r * 0.62f, center.y)
+        close()
+    }
+    val tail = Path().apply {
+        moveTo(center.x + r * 0.42f, center.y)
+        lineTo(center.x + r * 0.78f, center.y - r * 0.34f)
+        lineTo(center.x + r * 0.66f, center.y)
+        lineTo(center.x + r * 0.78f, center.y + r * 0.34f)
+        close()
+    }
+    drawPath(tail, color = tone.primary.copy(alpha = 0.62f))
+    drawPath(body, color = tone.alpona.copy(alpha = 0.85f))
+    drawPath(body, color = tone.primary.copy(alpha = 0.72f), style = Stroke(width = (r * 0.055f).coerceAtLeast(1.2f)))
+    // Folk scale arcs & eye
+    drawArc(tone.primary.copy(alpha = 0.45f), startAngle = -65f, sweepAngle = 130f, useCenter = false, topLeft = Offset(center.x - r * 0.32f, center.y - r * 0.24f), size = Size(r * 0.36f, r * 0.48f), style = Stroke(width = (r * 0.04f).coerceAtLeast(1f)))
+    drawArc(tone.primary.copy(alpha = 0.45f), startAngle = -65f, sweepAngle = 130f, useCenter = false, topLeft = Offset(center.x - r * 0.12f, center.y - r * 0.24f), size = Size(r * 0.36f, r * 0.48f), style = Stroke(width = (r * 0.04f).coerceAtLeast(1f)))
+    drawCircle(color = tone.dark.copy(alpha = 0.8f), radius = r * 0.07f, center = Offset(center.x - r * 0.36f, center.y - r * 0.06f))
+    drawCircle(color = Color.White, radius = r * 0.028f, center = Offset(center.x - r * 0.38f, center.y - r * 0.08f))
+}
+
+private fun DrawScope.drawPaddySheafMotif(center: Offset, r: Float, tone: DeshiBoardPalette.DeshiTone) {
+    val stalkAngles = listOf(-32f, -16f, 0f, 16f, 32f)
+    stalkAngles.forEach { deg ->
+        rotate(degrees = deg, pivot = Offset(center.x, center.y + r * 0.36f)) {
+            drawLine(
+                color = tone.dark.copy(alpha = 0.65f),
+                start = Offset(center.x, center.y + r * 0.48f),
+                end = Offset(center.x, center.y - r * 0.56f),
+                strokeWidth = (r * 0.055f).coerceAtLeast(1.3f),
+                cap = StrokeCap.Round,
+            )
+            // Grains near tip
+            listOf(-0.20f, -0.36f, -0.52f).forEach { yOff ->
+                drawOval(
+                    color = tone.primary.copy(alpha = 0.78f),
+                    topLeft = Offset(center.x - r * 0.13f, center.y + r * (yOff - 0.06f)),
+                    size = Size(r * 0.11f, r * 0.18f),
+                )
+                drawOval(
+                    color = tone.primary.copy(alpha = 0.78f),
+                    topLeft = Offset(center.x + r * 0.02f, center.y + r * (yOff - 0.06f)),
+                    size = Size(r * 0.11f, r * 0.18f),
+                )
+            }
+        }
+    }
+    // Tied ribbon knot
+    drawRoundRect(
+        color = DeshiBoardPalette.TerracottaAlert.copy(alpha = 0.65f),
+        topLeft = Offset(center.x - r * 0.24f, center.y + r * 0.14f),
+        size = Size(r * 0.48f, r * 0.12f),
+        cornerRadius = CornerRadius(r * 0.06f, r * 0.06f),
     )
 }
 
@@ -451,10 +581,25 @@ private fun DrawScope.drawDeshiCenterCourt(center: Offset, cell: Float) {
     drawLine(Color.White, Offset(right, top), Offset(left, bottom), strokeWidth = divider.width)
     drawRect(color = Color.White, topLeft = Offset(left, top), size = Size(cell * 3f, cell * 3f), style = divider)
 
-    // Warm cream & marigold center medallion
-    val discR = cell * 0.72f
-    drawCircle(color = DeshiBoardPalette.InkWarm.copy(alpha = 0.22f), radius = discR + 2f, center = Offset(center.x, center.y + 2f))
-    drawCircle(color = DeshiBoardPalette.PaperBase, radius = discR, center = center)
+    // Central Bengali Alpona floral mandala ring wrapping the Noir Zone wood medallion
+    val petalRingR = cell * 1.12f
+    drawCircle(color = DeshiBoardPalette.TerracottaAlert.copy(alpha = 0.85f), radius = petalRingR * 0.90f, center = center)
+    for (i in 0 until 12) {
+        rotate(degrees = i * 30f, pivot = center) {
+            val petal = Path().apply {
+                moveTo(center.x, center.y - petalRingR * 0.56f)
+                quadraticTo(center.x - cell * 0.20f, center.y - petalRingR * 0.82f, center.x, center.y - petalRingR * 0.96f)
+                quadraticTo(center.x + cell * 0.20f, center.y - petalRingR * 0.82f, center.x, center.y - petalRingR * 0.56f)
+                close()
+            }
+            drawPath(petal, color = DeshiBoardPalette.PaperBase.copy(alpha = 0.92f))
+        }
+    }
+
+    // Dark wood medallion with crisp gold Noir Zone lettering
+    val discR = cell * 0.68f
+    drawCircle(color = DeshiBoardPalette.InkWarm.copy(alpha = 0.28f), radius = discR + 2f, center = Offset(center.x, center.y + 2f))
+    drawCircle(color = Color(0xFF4E311D), radius = discR, center = center)
     drawCircle(
         brush = Brush.linearGradient(
             colors = listOf(DeshiBoardPalette.MarigoldBright, DeshiBoardPalette.MarigoldRich),
@@ -463,20 +608,20 @@ private fun DrawScope.drawDeshiCenterCourt(center: Offset, cell: Float) {
         ),
         radius = discR,
         center = center,
-        style = Stroke(width = (cell * 0.09f).coerceAtLeast(2.4f)),
+        style = Stroke(width = (cell * 0.085f).coerceAtLeast(2.2f)),
     )
 
     val nc = drawContext.canvas.nativeCanvas
-    val textSizePx = cell * 0.30f
+    val textSizePx = cell * 0.28f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         textSize = textSizePx
         textAlign = Paint.Align.CENTER
         letterSpacing = 0.05f
-        color = android.graphics.Color.rgb(43, 33, 24)
+        color = android.graphics.Color.rgb(255, 240, 191)
     }
     nc.drawText("NOIR", center.x, center.y - textSizePx * 0.14f, paint)
-    paint.color = android.graphics.Color.rgb(180, 83, 9)
+    paint.color = android.graphics.Color.rgb(251, 191, 36)
     nc.drawText("ZONE", center.x, center.y + textSizePx * 0.88f, paint)
 }
 

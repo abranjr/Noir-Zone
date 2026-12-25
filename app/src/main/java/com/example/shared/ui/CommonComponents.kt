@@ -28,22 +28,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppLanguage
+import com.example.core.theme.ResolvedSeasonalTheme
+import com.example.core.theme.SeasonalThemeResolver
 import com.example.core.util.BanglaUtils
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.CourtyardBorder
@@ -51,23 +57,32 @@ import com.example.ui.theme.CourtyardCard
 import com.example.ui.theme.CourtyardCream
 import com.example.ui.theme.CourtyardInk
 import com.example.ui.theme.CourtyardWarm
+import com.example.ui.theme.DarkWoodBrown
 import com.example.ui.theme.MarigoldDeep
 import com.example.ui.theme.MarigoldGold
 import com.example.ui.theme.MarigoldLight
+import com.example.ui.theme.ShitalPatiDark
+import com.example.ui.theme.TerracottaRed
 import kotlin.math.cos
 import kotlin.math.sin
+
+val LocalSeasonalTheme = staticCompositionLocalOf<ResolvedSeasonalTheme> {
+    SeasonalThemeResolver.resolve(autoEnabled = false, selected = com.example.core.theme.SeasonalThemeId.CLASSIC)
+}
 
 fun formatCount(lang: AppLanguage, value: Int): String =
     if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(value) else value.toString()
 
 /**
- * Warm sunlit village courtyard background with subtle alpona/naksha radial motifs.
+ * Warm sunlit village courtyard background with subtle Shital Pati weave,
+ * Alpona corner flourishes, and non-intrusive seasonal tinting.
  */
 @Composable
 fun DeshiCourtyardBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val seasonal = LocalSeasonalTheme.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -77,37 +92,176 @@ fun DeshiCourtyardBackground(
                 ),
             )
             .drawBehind {
-                val accentColor = MarigoldGold.copy(alpha = 0.08f)
-                val ringColor = AltaTerracotta.copy(alpha = 0.045f)
+                // Non-intrusive seasonal courtyard wash
+                drawRect(color = seasonal.washColor)
+
+                // Subtle Shital Pati diagonal reed weave (lightweight, high-contrast safe)
+                val step = 46f
+                val weaveColor = ShitalPatiDark.copy(alpha = 0.16f)
+                var x = -size.height
+                while (x < size.width + size.height) {
+                    drawLine(weaveColor, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 1f)
+                    x += step
+                }
+
+                val accentColor = seasonal.secondaryAccent.copy(alpha = 0.08f)
+                val ringColor = seasonal.primaryAccent.copy(alpha = 0.06f)
+
                 // Soft sunlit top-right alpona mandala motif
-                val topCenter = Offset(size.width * 0.92f, size.height * 0.08f)
-                drawCircle(color = accentColor, radius = size.width * 0.42f, center = topCenter)
+                val topCenter = Offset(size.width * 0.94f, size.height * 0.06f)
+                drawCircle(color = accentColor, radius = size.width * 0.40f, center = topCenter)
                 drawCircle(
                     color = ringColor,
-                    radius = size.width * 0.30f,
+                    radius = size.width * 0.28f,
                     center = topCenter,
-                    style = Stroke(width = 3f),
+                    style = Stroke(width = 2.5f),
                 )
                 for (i in 0 until 12) {
                     val angle = Math.toRadians((i * 30).toDouble())
                     val petal = Offset(
-                        topCenter.x + (cos(angle) * size.width * 0.24f).toFloat(),
-                        topCenter.y + (sin(angle) * size.width * 0.24f).toFloat(),
+                        topCenter.x + (cos(angle) * size.width * 0.22f).toFloat(),
+                        topCenter.y + (sin(angle) * size.width * 0.22f).toFloat(),
                     )
-                    drawCircle(color = ringColor, radius = 14f, center = petal)
+                    drawCircle(color = ringColor, radius = 12f, center = petal)
                 }
-                // Soft bottom-left courtyard glow
-                val bottomCenter = Offset(size.width * 0.08f, size.height * 0.92f)
-                drawCircle(color = accentColor, radius = size.width * 0.36f, center = bottomCenter)
+
+                // Soft bottom-left courtyard alpona glow
+                val bottomCenter = Offset(size.width * 0.06f, size.height * 0.94f)
+                drawCircle(color = accentColor, radius = size.width * 0.34f, center = bottomCenter)
                 drawCircle(
                     color = ringColor,
-                    radius = size.width * 0.22f,
+                    radius = size.width * 0.21f,
                     center = bottomCenter,
-                    style = Stroke(width = 2.5f),
+                    style = Stroke(width = 2.2f),
                 )
             },
         content = content,
     )
+}
+
+/**
+ * Thin dashed Nakshi Kantha running-stitch horizontal divider.
+ */
+@Composable
+fun NakshiStitchDivider(
+    color: Color = TerracottaRed.copy(alpha = 0.55f),
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawLine(
+                    color = color,
+                    start = Offset(0f, size.height / 2f),
+                    end = Offset(size.width, size.height / 2f),
+                    strokeWidth = 3f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f),
+                )
+            },
+    )
+}
+
+/**
+ * Rounded Deshi card with an authentic thin dashed Nakshi Kantha inner running-stitch border.
+ */
+@Composable
+fun StitchedDeshiCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = CourtyardCard,
+    borderColor: Color = DarkWoodBrown.copy(alpha = 0.35f),
+    stitchColor: Color = TerracottaRed.copy(alpha = 0.55f),
+    cornerRadius: Dp = 24.dp,
+    elevationDp: Int = 4,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Surface(
+        modifier = modifier
+            .clip(shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.5.dp, borderColor),
+        shadowElevation = elevationDp.dp,
+    ) {
+        Box(
+            modifier = Modifier.drawWithContent {
+                drawContent()
+                val inset = 5.dp.toPx()
+                val cr = (cornerRadius - 4.dp).coerceAtLeast(6.dp).toPx()
+                drawRoundRect(
+                    color = stitchColor,
+                    topLeft = Offset(inset, inset),
+                    size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius(cr, cr),
+                    style = Stroke(
+                        width = 1.4.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+                    ),
+                )
+            },
+            content = content,
+        )
+    }
+}
+
+/**
+ * Rounded stitched button matching the approved Deshi village courtyard visual language.
+ */
+@Composable
+fun StitchedActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = TerracottaRed,
+    contentColor: Color = Color.White,
+    stitchColor: Color = Color.White.copy(alpha = 0.55f),
+    enabled: Boolean = true,
+    icon: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(50)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        color = if (enabled) containerColor else CourtyardBorder,
+        shadowElevation = if (enabled) 3.dp else 0.dp,
+        modifier = modifier.heightIn(min = 48.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .drawWithContent {
+                    drawContent()
+                    val inset = 4.dp.toPx()
+                    drawRoundRect(
+                        color = if (enabled) stitchColor else CourtyardInk.copy(alpha = 0.16f),
+                        topLeft = Offset(inset, inset),
+                        size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        style = Stroke(
+                            width = 1.2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
+                        ),
+                    )
+                }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (icon != null) {
+                icon()
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) contentColor else CourtyardInk.copy(alpha = 0.48f),
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
 }
 
 @Composable

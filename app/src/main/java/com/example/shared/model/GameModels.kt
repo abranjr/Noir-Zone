@@ -1,6 +1,7 @@
 package com.example.shared.model
 
 import com.example.core.i18n.AppLanguage
+import com.example.core.theme.SeasonalThemeId
 
 enum class GameDifficulty(
     val bnLabel: String,
@@ -35,6 +36,8 @@ data class AppSettings(
     val wordTimerEnabled: Boolean = false,
     val playerName: String = "খেলোয়াড়",
     val ludoBoardTheme: LudoBoardTheme = LudoBoardTheme.DESHI_COURTYARD,
+    val autoSeasonalTheme: Boolean = true,
+    val seasonalThemeId: SeasonalThemeId = SeasonalThemeId.AUTO,
 )
 
 enum class TxStatus { SUCCESS, FAILED }
@@ -212,4 +215,6 @@ object GameConstants {
     const val KEY_TUTORIAL_SEEN_PREFIX = "tutorial_seen_"
     const val KEY_CLAIMED_REWARD_IDS = "integrity_claimed_rewards"
     const val KEY_LUDO_BOARD_THEME = "setting_ludo_board_theme"
+    const val KEY_AUTO_SEASONAL_THEME = "setting_auto_seasonal_theme"
+    const val KEY_SEASONAL_THEME_ID = "setting_seasonal_theme_id"
 }

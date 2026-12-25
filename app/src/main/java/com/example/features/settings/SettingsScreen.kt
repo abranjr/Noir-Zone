@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppLanguage
+import com.example.core.theme.SeasonalThemeId
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiCourtyardBackground
 import com.example.shared.ui.RoundedDeshiCard
@@ -168,6 +170,69 @@ fun SettingsScreen(
                         ToggleRow(AppStrings.pick(lang, "ভাইব্রেশন", "Vibration"), AppStrings.pick(lang, "ট্যাপ ও কাটায় হালকা কম্পন", "Haptic tap & capture feedback"), Icons.Rounded.Vibration, PaddyGreen, PaddyGreenLight, settings.vibrationEnabled, viewModel::toggleVibration, "settings_vibration_switch")
                         HorizontalDivider(color = CourtyardBorder, modifier = Modifier.padding(horizontal = 16.dp))
                         ToggleRow(AppStrings.pick(lang, "অ্যানিমেশন", "Animations"), AppStrings.pick(lang, "স্মুথ চাকা, পাশা ও ইফেক্ট", "Smooth wheel, dice & effects"), Icons.Rounded.Animation, MarigoldDeep, MarigoldLight, settings.animationsEnabled, viewModel::toggleAnimations, "settings_anim_switch")
+                    }
+                }
+
+                // Seasonal Themes (Optional date-based Deshi festival trims)
+                RoundedDeshiCard(elevationDp = 3) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                        ToggleRow(
+                            AppStrings.pick(lang, "স্বয়ংক্রিয় উৎসবের সাজ", "Auto Seasonal Themes"),
+                            AppStrings.pick(lang, "বৈশাখ, বর্ষা, পিঠা উৎসব, ঈদ ও বিজয় দিবস", "Boishakh, Rainy, Winter Pitha, Eid & Victory Day"),
+                            Icons.Rounded.EmojiEvents,
+                            AltaTerracotta,
+                            AltaTerracottaLight,
+                            settings.autoSeasonalTheme,
+                            viewModel::toggleAutoSeasonalTheme,
+                            "settings_auto_seasonal_switch",
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SeasonalThemeId.entries.forEach { t ->
+                                val active = settings.seasonalThemeId == t
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (active) t.accent else CourtyardCard,
+                                    border = BorderStroke(1.3.dp, if (active) t.accent else CourtyardBorder),
+                                    onClick = { viewModel.setSeasonalThemeId(t) },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("settings_season_${t.id}"),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                        Text(
+                                            text = AppStrings.pick(lang, t.bnLabel, t.enLabel),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (active) Color.White else CourtyardInk,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Assets & Audio Licences transparency note
+                RoundedDeshiCard(elevationDp = 2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.OfflinePin, contentDescription = null, tint = PaddyGreen, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = AppStrings.pick(
+                                lang,
+                                "অডিও ও নকশা: সকল সাউন্ড এফেক্ট ও বোর্ডের নকশা সম্পূর্ণ মৌলিক এবং অ্যাপের ভেতরেই তৈরি (কোনো কপিরাইটযুক্ত ফাইল নেই)।",
+                                "Assets & Audio: All sound effects and board illustrations are original in-app synthesized/vector assets (no external copyrighted media).",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CourtyardInkSoft,
+                        )
                     }
                 }
 

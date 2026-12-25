@@ -156,25 +156,122 @@ class SoundFeedbackManager(
         vibrate(22L)
     }
 
+    fun playCarromStrike() {
+        if (soundEnabled) {
+            playToneSequence(
+                listOf(
+                    ToneNote(190.0, 28, 0.32f),
+                    ToneNote(860.0, 38, 0.24f),
+                ),
+            )
+        }
+        vibrate(24L)
+    }
+
+    fun playCarromCoinHit(intensity: Float = 0.6f) {
+        if (!soundEnabled) return
+        val vol = (0.12f + intensity.coerceIn(0f, 1f) * 0.22f)
+        playToneSequence(listOf(ToneNote(720.0 + intensity * 260.0, 24, vol)))
+    }
+
+    fun playCarromPocket() {
+        if (soundEnabled) {
+            playToneSequence(
+                listOf(
+                    ToneNote(220.0, 55, 0.26f),
+                    ToneNote(523.25, 75, 0.24f),
+                    ToneNote(659.25, 110, 0.26f),
+                ),
+            )
+        }
+        vibrate(38L)
+    }
+
+    fun playSnakeBite() {
+        if (soundEnabled) {
+            playToneSequence(
+                listOf(
+                    ToneNote(620.0, 65, 0.26f),
+                    ToneNote(460.0, 75, 0.26f),
+                    ToneNote(310.0, 110, 0.28f),
+                    ToneNote(200.0, 150, 0.26f),
+                ),
+            )
+        }
+        vibrate(65L)
+    }
+
+    fun playLadderClimb() {
+        if (soundEnabled) {
+            playToneSequence(
+                listOf(
+                    ToneNote(392.0, 55, 0.22f),
+                    ToneNote(493.88, 55, 0.24f),
+                    ToneNote(587.33, 60, 0.26f),
+                    ToneNote(783.99, 100, 0.28f),
+                ),
+            )
+        }
+        vibrate(28L)
+    }
+
+    fun playDholBeat() {
+        if (soundEnabled) {
+            playToneSequence(
+                listOf(
+                    ToneNote(118.0, 90, 0.34f),
+                    ToneNote(165.0, 70, 0.26f),
+                ),
+            )
+        }
+    }
+
+    fun playEktaraPluck() {
+        if (soundEnabled) {
+            playToneSequence(listOf(ToneNote(293.66, 170, 0.22f)))
+        }
+    }
+
+    fun playBirdChirp() {
+        if (soundEnabled) {
+            playToneSequence(
+                listOf(
+                    ToneNote(1950.0, 40, 0.10f),
+                    ToneNote(2450.0, 50, 0.10f),
+                ),
+            )
+        }
+    }
+
     private fun startAmbientMusic() {
         musicJob?.cancel()
         musicJob = scope.launch {
-            // Soft pentatonic Bhatiali-inspired gentle chime melody
+            // Soft original Bhatiali-inspired flute, ektara drone, gentle dhol pulse & birdsong
             val melody = listOf(
                 392.0 to 520, 440.0 to 520, 523.25 to 780, 440.0 to 520,
                 392.0 to 620, 329.63 to 520, 293.66 to 900, 0.0 to 420,
                 329.63 to 520, 392.0 to 520, 523.25 to 680, 587.33 to 520,
                 523.25 to 840, 440.0 to 520, 392.0 to 950, 0.0 to 550,
             )
+            var phrase = 0
             while (isActive && musicEnabled) {
-                for ((freq, durationMs) in melody) {
+                for ((idx, pair) in melody.withIndex()) {
                     if (!isActive || !musicEnabled) break
+                    val (freq, durationMs) = pair
                     if (freq > 0.0) {
-                        writeSoftChime(freq, durationMs, 0.06f)
+                        writeSoftChime(freq, durationMs, 0.055f)
+                        if (idx % 4 == 0) {
+                            // Subtle ektara open-string pluck feel
+                            writeSoftChime(196.0, 240, 0.025f)
+                        }
                     } else {
+                        if (phrase % 2 == 1 && idx == 7) {
+                            writeSoftChime(2150.0, 55, 0.015f) // gentle distant bird chirp
+                        }
                         delay(durationMs.toLong())
                     }
                 }
+                phrase++
             }
         }
     }
