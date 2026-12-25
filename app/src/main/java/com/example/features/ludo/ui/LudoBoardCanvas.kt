@@ -1,5 +1,6 @@
 package com.example.features.ludo.ui
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -20,15 +21,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.features.ludo.domain.LudoBoardGeometry
 import com.example.features.ludo.domain.LudoColor
 import com.example.features.ludo.domain.LudoEventType
@@ -37,8 +41,6 @@ import com.example.features.ludo.domain.LudoToken
 import com.example.features.ludo.domain.PlayerKind
 import com.example.features.ludo.domain.TurnPhase
 import com.example.ui.theme.AltaTerracotta
-import com.example.ui.theme.BoardGridLine
-import com.example.ui.theme.BoardPaper
 import com.example.ui.theme.StarGold
 import kotlin.math.PI
 import kotlin.math.cos
@@ -53,9 +55,14 @@ private data class RenderedToken(
 )
 
 /**
- * Interactive 15x15 Ludo board Canvas.
+ * Interactive 15x15 NOIR ZONE luxury metallic Ludo board Canvas.
+ *
+ * Performance: The intricate static vector board (4 floral mandalas, infinity-chain borders,
+ * 52 beveled obsidian tiles, 20 glossy colored home tiles, sunburst safe rings, gold arrows,
+ * and embossed NOIR ZONE emblem) is rasterized ONCE per pixel size into an ImageBitmap cache so
+ * every animated token/pulse/burst frame renders at a locked 60 FPS with minimal GPU work.
+ *
  * IMPORTANT: The board itself ALWAYS remains completely stationary (never shakes, zooms, or rotates).
- * Capture bursts, cell ripples, and compulsory-entry pulsing rings animate cleanly on top of cells/tokens.
  */
 @Composable
 fun LudoBoardCanvas(
@@ -65,8 +72,8 @@ fun LudoBoardCanvas(
 ) {
     val pulseTransition = rememberInfiniteTransition(label = "ludo_pulse")
     val pulseScale by pulseTransition.animateFloat(
-        initialValue = 0.90f,
-        targetValue = 1.25f,
+        initialValue = 0.92f,
+        targetValue = 1.24f,
         animationSpec = infiniteRepeatable(
             animation = tween(620, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -96,6 +103,10 @@ fun LudoBoardCanvas(
             moveRippleProgress.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
         }
     }
+
+    // Offscreen bitmap cache keyed by exact pixel size
+    var cachedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var cachedSize by remember { mutableStateOf(IntSize.Zero) }
 
     val allTokens = state.players.flatMap { it.tokens }
     val groupedByPos = allTokens.groupBy { LudoBoardGeometry.tokenCoordinates(it) }
@@ -143,14 +154,15 @@ fun LudoBoardCanvas(
             .pointerInput(state.currentPlayerIndex, state.phase, state.legalTokenIds, allTokens) {
                 detectTapGestures { tapOffset ->
                     if (!humanWaitingForMove) return@detectTapGestures
-                    val cell = size.width / LudoBoardGeometry.BOARD_SIZE.toFloat()
+                    val (boardOrigin, boardSide) = computeBoardRect(size.width.toFloat(), size.height.toFloat())
+                    val cell = boardSide / LudoBoardGeometry.BOARD_SIZE.toFloat()
                     var bestId: Int? = null
                     var bestDist = cell * 1.18f
                     for (token in state.currentPlayer.tokens) {
                         if (token.id !in state.legalTokenIds) continue
                         val pos = animatedPositions[token.color to token.id] ?: continue
-                        val px = pos.x * cell
-                        val py = pos.y * cell
+                        val px = boardOrigin.x + pos.x * cell
+                        val py = boardOrigin.y + pos.y * cell
                         val d = hypot(tapOffset.x - px, tapOffset.y - py)
                         if (d < bestDist) {
                             bestDist = d
@@ -161,110 +173,92 @@ fun LudoBoardCanvas(
                 }
             },
     ) {
-        val cell = size.width / LudoBoardGeometry.BOARD_SIZE.toFloat()
+        val pxW = size.width.toInt().coerceAtLeast(1)
+        val pxH = size.height.toInt().coerceAtLeast(1)
+        val (boardOrigin, boardSide) = computeBoardRect(size.width, size.height)
+        val cell = boardSide / LudoBoardGeometry.BOARD_SIZE.toFloat()
 
-        // Stationary outer board background
-        drawRoundRect(
-            color = BoardPaper,
-            size = size,
-            cornerRadius = CornerRadius(cell * 0.45f, cell * 0.45f),
-        )
-
-        drawYard(LudoColor.RED, 0, 0, cell)
-        drawYard(LudoColor.GREEN, 0, 9, cell)
-        drawYard(LudoColor.YELLOW, 9, 9, cell)
-        drawYard(LudoColor.BLUE, 9, 0, cell)
-
-        LudoBoardGeometry.mainTrack.forEachIndexed { idx, pos ->
-            val fill = when (idx) {
-                LudoColor.RED.startIndex -> LudoColor.RED.primaryColor().copy(alpha = 0.85f)
-                LudoColor.GREEN.startIndex -> LudoColor.GREEN.primaryColor().copy(alpha = 0.85f)
-                LudoColor.YELLOW.startIndex -> LudoColor.YELLOW.primaryColor().copy(alpha = 0.88f)
-                LudoColor.BLUE.startIndex -> LudoColor.BLUE.primaryColor().copy(alpha = 0.85f)
-                else -> BoardPaper
+        // Cache the full static vector board on first draw or resize for locked 60 FPS
+        val boardImg = if (cachedBitmap != null && cachedSize == IntSize(pxW, pxH)) {
+            cachedBitmap!!
+        } else {
+            val bmp = Bitmap.createBitmap(pxW, pxH, Bitmap.Config.ARGB_8888)
+            val drawScope = CanvasDrawScope()
+            drawScope.draw(
+                density = Density(1f),
+                layoutDirection = LayoutDirection.Ltr,
+                canvas = ComposeCanvas(android.graphics.Canvas(bmp)),
+                size = Size(pxW.toFloat(), pxH.toFloat()),
+            ) {
+                drawLuxuryBoardStatic(boardOrigin, boardSide)
             }
-            val topLeft = Offset(pos.col * cell, pos.row * cell)
-            drawRect(color = fill, topLeft = topLeft, size = Size(cell, cell))
-            drawRect(color = BoardGridLine, topLeft = topLeft, size = Size(cell, cell), style = Stroke(width = 1.6f))
-            if (idx in LudoBoardGeometry.starSafeIndices) {
-                drawStar(
-                    center = Offset(topLeft.x + cell / 2f, topLeft.y + cell / 2f),
-                    outerRadius = cell * 0.34f,
-                    innerRadius = cell * 0.16f,
-                    color = StarGold,
-                    outline = Color(0xFFB45309),
-                )
-            } else if (idx in LudoBoardGeometry.startSafeIndices) {
-                drawStar(
-                    center = Offset(topLeft.x + cell / 2f, topLeft.y + cell / 2f),
-                    outerRadius = cell * 0.28f,
-                    innerRadius = cell * 0.13f,
-                    color = Color.White.copy(alpha = 0.92f),
-                    outline = Color.White.copy(alpha = 0.4f),
-                )
+            bmp.asImageBitmap().also {
+                cachedBitmap = it
+                cachedSize = IntSize(pxW, pxH)
             }
         }
 
-        LudoBoardGeometry.homeStretches.forEach { (color, cells) ->
-            cells.forEach { pos ->
-                val topLeft = Offset(pos.col * cell, pos.row * cell)
-                drawRect(color = color.primaryColor().copy(alpha = 0.82f), topLeft = topLeft, size = Size(cell, cell))
-                drawRect(color = BoardGridLine, topLeft = topLeft, size = Size(cell, cell), style = Stroke(width = 1.5f))
-            }
-        }
+        // Single GPU blit for the entire ornate static board
+        drawImage(image = boardImg)
 
-        drawCenterHomeTriangles(cell)
-
-        // Subtle landing ripple on destination cell (board stays still!)
+        // Subtle landing ripple on destination cell (board stays completely stationary!)
         rippleGlobalIdx?.let { gIdx ->
             val p = moveRippleProgress.value
             if (p < 1f) {
                 val pos = LudoBoardGeometry.mainTrack[gIdx]
-                val cx = (pos.col + 0.5f) * cell
-                val cy = (pos.row + 0.5f) * cell
+                val cx = boardOrigin.x + (pos.col + 0.5f) * cell
+                val cy = boardOrigin.y + (pos.row + 0.5f) * cell
                 drawCircle(
-                    color = StarGold.copy(alpha = (1f - p) * 0.7f),
-                    radius = cell * (0.35f + p * 0.45f),
+                    color = LudoBoardPalette.GoldBright.copy(alpha = (1f - p) * 0.78f),
+                    radius = cell * (0.34f + p * 0.48f),
                     center = Offset(cx, cy),
                     style = Stroke(width = 4f * (1f - p) + 1f),
                 )
             }
         }
 
-        drawRoundRect(
-            color = BoardGridLine,
-            size = size,
-            cornerRadius = CornerRadius(cell * 0.45f, cell * 0.45f),
-            style = Stroke(width = 3f),
-        )
-
+        // Dynamic 3D metallic glossy game tokens
         val rendered = allTokens.map { token ->
             val pos = animatedPositions.getValue(token.color to token.id)
             val isCurrent = token.color == currentColor
             val isLegal = isCurrent && state.phase == TurnPhase.WAITING_FOR_MOVE && token.id in state.legalTokenIds
-            RenderedToken(token, Offset(pos.x * cell, pos.y * cell), isLegal, isCurrent)
+            RenderedToken(
+                token = token,
+                center = Offset(boardOrigin.x + pos.x * cell, boardOrigin.y + pos.y * cell),
+                isLegal = isLegal,
+                isCurrentTurn = isCurrent,
+            )
         }.sortedBy { if (it.isLegal) 2 else if (it.isCurrentTurn) 1 else 0 }
 
         rendered.forEach { item ->
-            drawToken(item, cell, pulseScale, humanWaitingForMove, state.compulsoryEntryRequired)
+            drawLuxuryToken(
+                center = item.center,
+                color = item.token.color,
+                cell = cell,
+                isLegal = item.isLegal,
+                highlightTap = humanWaitingForMove,
+                compulsoryEntry = state.compulsoryEntryRequired,
+                isInBase = item.token.isInBase,
+                pulseScale = pulseScale,
+            )
         }
 
-        // Attractive in-place capture burst & sparkle particles (ZERO board shake!)
+        // In-place capture burst & sparkle particles (ZERO board shake!)
         burstGlobalIdx?.let { gIdx ->
             val p = burstProgress.value
             if (p < 1f) {
                 val pos = LudoBoardGeometry.mainTrack[gIdx]
-                val cx = (pos.col + 0.5f) * cell
-                val cy = (pos.row + 0.5f) * cell
+                val cx = boardOrigin.x + (pos.col + 0.5f) * cell
+                val cy = boardOrigin.y + (pos.row + 0.5f) * cell
                 val alpha = (1f - p)
                 drawCircle(
-                    color = burstColor.copy(alpha = alpha * 0.85f),
+                    color = burstColor.copy(alpha = alpha * 0.88f),
                     radius = cell * (0.4f + p * 1.15f),
                     center = Offset(cx, cy),
                     style = Stroke(width = 6f * alpha + 1.5f),
                 )
                 drawCircle(
-                    color = StarGold.copy(alpha = alpha * 0.9f),
+                    color = StarGold.copy(alpha = alpha * 0.92f),
                     radius = cell * (0.28f + p * 0.78f),
                     center = Offset(cx, cy),
                     style = Stroke(width = 4f * alpha + 1f),
@@ -285,124 +279,18 @@ fun LudoBoardCanvas(
     }
 }
 
-private fun DrawScope.drawYard(
-    color: LudoColor,
-    startRow: Int,
-    startCol: Int,
-    cell: Float,
-) {
-    val left = startCol * cell
-    val top = startRow * cell
-    val yardSize = cell * 6f
-    drawRect(color = color.primaryColor(), topLeft = Offset(left, top), size = Size(yardSize, yardSize))
-    drawRect(color = BoardGridLine, topLeft = Offset(left, top), size = Size(yardSize, yardSize), style = Stroke(width = 2f))
-
-    val pad = cell * 0.72f
-    drawRoundRect(
-        color = BoardPaper,
-        topLeft = Offset(left + pad, top + pad),
-        size = Size(yardSize - pad * 2f, yardSize - pad * 2f),
-        cornerRadius = CornerRadius(cell * 0.55f, cell * 0.55f),
-    )
-
-    LudoBoardGeometry.basePositions.getValue(color).forEach { pos ->
-        val cx = (pos.col + 0.5f) * cell
-        val cy = (pos.row + 0.5f) * cell
-        drawCircle(color = color.softColor(), radius = cell * 0.56f, center = Offset(cx, cy))
-        drawCircle(
-            color = color.primaryColor().copy(alpha = 0.55f),
-            radius = cell * 0.56f,
-            center = Offset(cx, cy),
-            style = Stroke(width = 2.5f),
-        )
-    }
-}
-
-private fun DrawScope.drawCenterHomeTriangles(cell: Float) {
-    val left = 6f * cell
-    val right = 9f * cell
-    val top = 6f * cell
-    val bottom = 9f * cell
-    val cx = 7.5f * cell
-    val cy = 7.5f * cell
-
-    val triangles = listOf(
-        LudoColor.RED to Path().apply { moveTo(left, top); lineTo(left, bottom); lineTo(cx, cy); close() },
-        LudoColor.GREEN to Path().apply { moveTo(left, top); lineTo(right, top); lineTo(cx, cy); close() },
-        LudoColor.YELLOW to Path().apply { moveTo(right, top); lineTo(right, bottom); lineTo(cx, cy); close() },
-        LudoColor.BLUE to Path().apply { moveTo(left, bottom); lineTo(right, bottom); lineTo(cx, cy); close() },
-    )
-    triangles.forEach { (color, path) ->
-        drawPath(path = path, color = color.primaryColor())
-        drawPath(path = path, color = Color.White, style = Stroke(width = 2.4f))
-    }
-    drawCircle(color = Color.White, radius = cell * 0.34f, center = Offset(cx, cy))
-    drawStar(
-        center = Offset(cx, cy),
-        outerRadius = cell * 0.25f,
-        innerRadius = cell * 0.12f,
-        color = StarGold,
-        outline = Color(0xFFB45309),
-    )
-}
-
-private fun DrawScope.drawToken(
-    item: RenderedToken,
-    cell: Float,
-    pulseScale: Float,
-    highlightTap: Boolean,
-    compulsoryEntry: Boolean,
-) {
-    val radius = cell * 0.36f
-    val center = item.center
-
-    if (item.isLegal && highlightTap) {
-        val ringColor = if (compulsoryEntry && item.token.isInBase) AltaTerracotta else StarGold
-        drawCircle(
-            color = Color.White.copy(alpha = 0.94f),
-            radius = radius * (pulseScale + 0.28f),
-            center = center,
-        )
-        drawCircle(
-            color = ringColor,
-            radius = radius * (pulseScale + 0.28f),
-            center = center,
-            style = Stroke(width = if (compulsoryEntry) 5.2f else 4.2f),
-        )
-    }
-
-    drawCircle(color = Color.Black.copy(alpha = 0.26f), radius = radius, center = Offset(center.x, center.y + cell * 0.06f))
-    drawCircle(color = Color.White, radius = radius, center = center)
-    drawCircle(color = item.token.color.primaryColor(), radius = radius * 0.80f, center = center)
-    drawCircle(
-        color = item.token.color.darkColor().copy(alpha = 0.65f),
-        radius = radius * 0.56f,
-        center = center,
-        style = Stroke(width = 2.2f),
-    )
-    drawCircle(
-        color = Color.White.copy(alpha = 0.72f),
-        radius = radius * 0.22f,
-        center = Offset(center.x - radius * 0.22f, center.y - radius * 0.22f),
-    )
-}
-
-private fun DrawScope.drawStar(
-    center: Offset,
-    outerRadius: Float,
-    innerRadius: Float,
-    color: Color,
-    outline: Color,
-) {
-    val path = Path()
-    for (i in 0 until 10) {
-        val angle = Math.toRadians((-90 + i * 36).toDouble())
-        val r = if (i % 2 == 0) outerRadius else innerRadius
-        val x = center.x + (cos(angle) * r).toFloat()
-        val y = center.y + (sin(angle) * r).toFloat()
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    drawPath(path = path, color = color)
-    drawPath(path = path, color = outline, style = Stroke(width = 1.4f))
+/**
+ * Reserves sleek outer metallic frame margins around the exact 15x15 playable grid,
+ * leaving room for the 3D beveled gold lower lip at the bottom edge.
+ */
+private fun computeBoardRect(width: Float, height: Float): Pair<Offset, Float> {
+    val sideInset = width * 0.044f
+    val topInset = height * 0.042f
+    val bottomLip = height * 0.062f
+    val availW = width - sideInset * 2f
+    val availH = height - topInset - bottomLip
+    val boardSide = minOf(availW, availH)
+    val ox = (width - boardSide) * 0.5f
+    val oy = topInset + (availH - boardSide) * 0.5f
+    return Offset(ox, oy) to boardSide
 }

@@ -335,15 +335,15 @@ fun LudoGameScreen(
                     }
                 }
 
-                // Stationary 15x15 Ludo Board inside framed warm wooden/bamboo card (NEVER shakes/zooms/rotates)
+                // Stationary 15x15 Ludo Board inside obsidian metallic frame (NEVER shakes/zooms/rotates)
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (hasBambooBoard) Color(0xFF9C7E3D) else Color(0xFF7A4E2D),
-                    border = if (hasBambooBoard) BorderStroke(2.dp, Color(0xFFDDC57F)) else null,
-                    shadowElevation = 6.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF0B0B0D),
+                    border = if (hasBambooBoard) BorderStroke(1.5.dp, Color(0xFFDDC57F)) else null,
+                    shadowElevation = 10.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Box(modifier = Modifier.padding(6.dp)) {
+                    Box(modifier = Modifier.padding(2.dp)) {
                         LudoBoardCanvas(
                             state = activeState,
                             onTokenTapped = viewModel::onTokenTapped,
