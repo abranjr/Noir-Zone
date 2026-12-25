@@ -130,14 +130,52 @@ object BanglaUtils {
         return Math.abs(hash) % totalLevels
     }
 
+    private val banglaMonths = arrayOf(
+        "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+        "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
+    )
+
+    private val englishMonthsShort = arrayOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    )
+
     fun formatBanglaDateToday(): String {
-        val months = arrayOf(
-            "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
-            "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
-        )
         val cal = Calendar.getInstance()
         val day = toBanglaDigits(cal.get(Calendar.DAY_OF_MONTH))
-        val month = months[cal.get(Calendar.MONTH).coerceIn(0, 11)]
+        val month = banglaMonths[cal.get(Calendar.MONTH).coerceIn(0, 11)]
         return "$day $month"
+    }
+
+    fun formatDateToday(isBangla: Boolean): String {
+        val cal = Calendar.getInstance()
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        val monthIdx = cal.get(Calendar.MONTH).coerceIn(0, 11)
+        return if (isBangla) {
+            "${toBanglaDigits(day)} ${banglaMonths[monthIdx]}"
+        } else {
+            "$day ${englishMonthsShort[monthIdx]}"
+        }
+    }
+
+    /**
+     * Converts a stored YYYY-MM-DD dateKey into localized human-readable text.
+     * Falls back to digit-localized text if format is unexpected.
+     */
+    fun formatDateKey(dateKey: String, isBangla: Boolean): String {
+        val parts = dateKey.trim().split("-")
+        if (parts.size == 3) {
+            val year = parts[0].toIntOrNull()
+            val month = parts[1].toIntOrNull()
+            val day = parts[2].toIntOrNull()
+            if (year != null && month != null && month in 1..12 && day != null && day in 1..31) {
+                return if (isBangla) {
+                    "${toBanglaDigits(day)} ${banglaMonths[month - 1]} ${toBanglaDigits(year)}"
+                } else {
+                    "$day ${englishMonthsShort[month - 1]} $year"
+                }
+            }
+        }
+        return if (isBangla) toBanglaDigits(dateKey) else dateKey
     }
 }

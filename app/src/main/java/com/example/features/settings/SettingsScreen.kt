@@ -238,7 +238,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = AppStrings.pick(lang, "অফলাইন লোকাল ব্যাকআপ SHA-256 চেকসাম দ্বারা সুরক্ষিত।", "Local backups are verified with SHA-256 checksums and won't downgrade coins."),
+                            text = AppStrings.pick(lang, "অফলাইন লোকাল ব্যাকআপ নিরাপত্তা চেকসাম দ্বারা সুরক্ষিত।", "Local backups are verified with SHA-256 checksums and won't downgrade coins."),
                             style = MaterialTheme.typography.bodySmall,
                             color = CourtyardInkSoft,
                         )
@@ -281,7 +281,7 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Noir Zone (v2.0)", style = MaterialTheme.typography.titleSmall, color = CourtyardInk)
+                            Text(AppStrings.pick(lang, "Noir Zone (সংস্করণ ২.০)", "Noir Zone (v2.0)"), style = MaterialTheme.typography.titleSmall, color = CourtyardInk)
                             Text(AppStrings.offlineBadge(lang), style = MaterialTheme.typography.bodySmall, color = CourtyardInkSoft)
                         }
                     }
@@ -300,7 +300,7 @@ fun SettingsScreen(
                     Text(
                         AppStrings.pick(
                             lang,
-                            "ব্যাকআপ কপি করা হয়েছে অথবা নিচে সংরক্ষিত JSON পেস্ট করে রিস্টোর করুন:",
+                            "ব্যাকআপ কপি করা হয়েছে অথবা নিচে সংরক্ষিত ব্যাকআপ লেখা পেস্ট করে রিস্টোর করুন:",
                             "Backup JSON (copied to clipboard on export) or paste saved JSON below to restore:",
                         ),
                         style = MaterialTheme.typography.bodySmall,

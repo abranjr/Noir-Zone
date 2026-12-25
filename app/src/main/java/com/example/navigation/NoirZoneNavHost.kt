@@ -61,6 +61,7 @@ fun NoirZoneNavHost(container: AppContainer) {
                 repository = container.ludoRepository,
                 walletRepository = container.walletRepository,
                 hubRepository = container.hubRepository,
+                settingsRepository = container.settingsRepository,
                 soundManager = container.soundManager,
             )
         }
@@ -118,6 +119,7 @@ fun NoirZoneNavHost(container: AppContainer) {
         composable(NoirZoneRoutes.LUDO_SETUP) {
             LudoSetupScreen(
                 viewModel = ludoViewModel,
+                boardTheme = appSettings.ludoBoardTheme,
                 onBack = { navController.popBackStack() },
                 onStartGame = { navController.navigate(NoirZoneRoutes.LUDO_GAME) },
             )
@@ -130,6 +132,7 @@ fun NoirZoneNavHost(container: AppContainer) {
                 equippedItemIds = hubSnapshot.equippedItemIds,
                 soundEnabled = appSettings.soundEnabled,
                 animationsEnabled = appSettings.animationsEnabled,
+                boardTheme = appSettings.ludoBoardTheme,
             )
         }
 

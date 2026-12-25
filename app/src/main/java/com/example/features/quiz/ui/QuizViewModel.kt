@@ -3,6 +3,7 @@ package com.example.features.quiz.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.audio.SoundFeedbackManager
+import com.example.core.util.BanglaUtils
 import com.example.features.quiz.data.QuizRepository
 import com.example.features.quiz.data.SavedQuizRound
 import com.example.features.quiz.domain.QuizCategory
@@ -261,7 +262,7 @@ class QuizViewModel(
                     game = "QUIZ",
                     won = snap.correctCount * 2 >= snap.answeredCount,
                     scoreValue = snap.correctCount,
-                    summaryBn = "আনলিমিটেড কুইজ (${snap.correctCount}/${snap.answeredCount})",
+                    summaryBn = "আনলিমিটেড কুইজ (${BanglaUtils.toBanglaDigits(snap.correctCount)}/${BanglaUtils.toBanglaDigits(snap.answeredCount)})",
                     summaryEn = "Unlimited Quiz (${snap.correctCount}/${snap.answeredCount})",
                     quizAnsweredDelta = snap.answeredCount,
                     quizCorrectDelta = snap.correctCount,
@@ -347,7 +348,7 @@ class QuizViewModel(
                 correctCount = if (isCorrect) it.correctCount + 1 else it.correctCount,
                 coinsEarned = it.coinsEarned + instantCoins,
                 statusNotice = if (isCorrect) {
-                    if (it.isUnlimitedMode) "সঠিক উত্তর! +$instantCoins কয়েন" else "চমৎকার! সঠিক উত্তর!"
+                    if (it.isUnlimitedMode) "সঠিক উত্তর! +${BanglaUtils.toBanglaDigits(instantCoins)} কয়েন" else "চমৎকার! সঠিক উত্তর!"
                 } else {
                     "ভুল হয়েছে! সঠিক উত্তরটি দেখুন।"
                 },
@@ -373,7 +374,7 @@ class QuizViewModel(
             }
             if (!paid) {
                 soundManager.playWrong()
-                _uiState.update { it.copy(statusNotice = "পর্যাপ্ত কয়েন নেই (দরকার ${GameConstants.QUIZ_FIFTY_FIFTY_COST} কয়েন)") }
+                _uiState.update { it.copy(statusNotice = "পর্যাপ্ত কয়েন নেই (দরকার ${BanglaUtils.toBanglaDigits(GameConstants.QUIZ_FIFTY_FIFTY_COST)} কয়েন)") }
                 return@launch
             }
             soundManager.playHint()
@@ -401,13 +402,13 @@ class QuizViewModel(
             )
             if (!paid) {
                 soundManager.playWrong()
-                _uiState.update { it.copy(statusNotice = "পর্যাপ্ত কয়েন নেই (দরকার ${GameConstants.QUIZ_CLUE_COST} কয়েন)") }
+                _uiState.update { it.copy(statusNotice = "পর্যাপ্ত কয়েন নেই (দরকার ${BanglaUtils.toBanglaDigits(GameConstants.QUIZ_CLUE_COST)} কয়েন)") }
                 return@launch
             }
             soundManager.playHint()
             val correctText = q.options.getOrNull(q.answerIndex).orEmpty()
             val firstChar = correctText.firstOrNull()?.toString() ?: ""
-            val fallbackClue = "ইঙ্গিত: সঠিক উত্তরটি '$firstChar' দিয়ে শুরু হয়েছে (${correctText.length} অক্ষর)।"
+            val fallbackClue = "ইঙ্গিত: সঠিক উত্তরটি '$firstChar' দিয়ে শুরু হয়েছে (${BanglaUtils.toBanglaDigits(correctText.length)} অক্ষর)।"
             _uiState.update {
                 it.copy(
                     usedClueHint = true,
@@ -512,7 +513,7 @@ class QuizViewModel(
             if (totalReward > 0) {
                 hubRepository.earnCoins(
                     amount = totalReward,
-                    sourceBn = if (levelDef != null) "কুইজ লেভেল ${levelDef.levelNumber}" else "কুইজ রাউন্ড (${category.title})",
+                    sourceBn = if (levelDef != null) "কুইজ লেভেল ${BanglaUtils.toBanglaDigits(levelDef.levelNumber)}" else "কুইজ রাউন্ড (${category.title})",
                     sourceEn = if (levelDef != null) "Quiz Level ${levelDef.levelNumber}" else "Quiz Round (${category.englishTitle})",
                 )
             }
@@ -526,8 +527,8 @@ class QuizViewModel(
                 game = "QUIZ",
                 won = won,
                 scoreValue = current.correctCount,
-                summaryBn = if (levelDef != null) "কুইজ লেভেল ${levelDef.levelNumber}: ${current.correctCount}/${current.questions.size}"
-                else "${category.title} (${current.correctCount}/${current.questions.size})",
+                summaryBn = if (levelDef != null) "কুইজ লেভেল ${BanglaUtils.toBanglaDigits(levelDef.levelNumber)}: ${BanglaUtils.toBanglaDigits(current.correctCount)}/${BanglaUtils.toBanglaDigits(current.questions.size)}"
+                else "${category.title} (${BanglaUtils.toBanglaDigits(current.correctCount)}/${BanglaUtils.toBanglaDigits(current.questions.size)})",
                 summaryEn = if (levelDef != null) "Quiz Lv.${levelDef.levelNumber}: ${current.correctCount}/${current.questions.size}"
                 else "${category.englishTitle} (${current.correctCount}/${current.questions.size})",
                 quizAnsweredDelta = current.questions.size,

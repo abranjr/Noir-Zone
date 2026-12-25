@@ -293,7 +293,7 @@ class WordPuzzleViewModel(
             }
             if (!paid) {
                 soundManager.playWrong()
-                _uiState.update { it.copy(statusNotice = "পর্যাপ্ত কয়েন নেই (দরকার ${GameConstants.WORD_HINT_COST} কয়েন)") }
+                _uiState.update { it.copy(statusNotice = "পর্যাপ্ত কয়েন নেই (দরকার ${BanglaUtils.toBanglaDigits(GameConstants.WORD_HINT_COST)} কয়েন)") }
                 return@launch
             }
             soundManager.playHint()

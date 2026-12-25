@@ -261,7 +261,7 @@ fun StoreScreen(
                 Text(
                     AppStrings.pick(
                         lang,
-                        "এই আইটেমটির জন্য ${item.price} কয়েন খরচ করবেন?",
+                        "এই আইটেমটির জন্য ${formatCount(lang, item.price)} কয়েন খরচ করবেন?",
                         "Spend ${item.price} coins to buy this item?",
                     ),
                     style = MaterialTheme.typography.bodyMedium,

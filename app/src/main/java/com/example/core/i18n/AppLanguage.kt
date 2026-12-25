@@ -53,7 +53,7 @@ object AppStrings {
     fun leave(lang: AppLanguage) = pick(lang, "বের হন", "Exit")
     fun insufficientCoins(lang: AppLanguage, needed: Int) = pick(
         lang,
-        "পর্যাপ্ত কয়েন নেই (দরকার $needed কয়েন)",
+        "পর্যাপ্ত কয়েন নেই (দরকার ${com.example.core.util.BanglaUtils.toBanglaDigits(needed)} কয়েন)",
         "Not enough coins (need $needed coins)",
     )
     fun soundOnVisual(lang: AppLanguage) = pick(lang, "শব্দ বন্ধ — ভিজ্যুয়াল ফিডব্যাক সক্রিয়", "Sound muted — visual feedback active")

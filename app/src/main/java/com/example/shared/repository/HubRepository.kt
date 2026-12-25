@@ -15,6 +15,8 @@ import com.example.shared.model.TxStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -31,6 +33,7 @@ class HubRepository(
 ) {
     private val _snapshot = MutableStateFlow(PlayerStatsSnapshot())
     val snapshot: Flow<PlayerStatsSnapshot> = _snapshot.asStateFlow()
+    private val spinMutex = Mutex()
 
     suspend fun refresh() {
         val today = BanglaUtils.todayDateKey()
@@ -316,19 +319,50 @@ class HubRepository(
         )
     }
 
-    suspend fun performDailySpin(wheelRewards: List<Int>): Pair<Int, Int>? {
+    suspend fun startDailySpin(wheelRewards: List<Int>): Pair<Int, Int>? = spinMutex.withLock {
+        if (wheelRewards.isEmpty()) return@withLock null
         val today = BanglaUtils.todayDateKey()
-        if (storage.getString(GameConstants.KEY_SPIN_LAST_DATE) == today) return null
-        val index = (wheelRewards.indices).random()
+        if (storage.getString(GameConstants.KEY_SPIN_LAST_DATE) == today) return@withLock null
+        settlePendingSpinUnlocked()
+        val index = wheelRewards.indices.random()
         val reward = wheelRewards[index]
+        val pending = JSONObject().apply {
+            put("date", today)
+            put("index", index)
+            put("reward", reward)
+        }
         storage.putString(GameConstants.KEY_SPIN_LAST_DATE, today)
-        grantRewardOnce(
-            idempotencyKey = "spin_$today",
+        storage.putString(GameConstants.KEY_PENDING_SPIN_JSON, pending.toString())
+        refresh()
+        index to reward
+    }
+
+    suspend fun settlePendingSpin(): Int = spinMutex.withLock {
+        settlePendingSpinUnlocked()
+    }
+
+    private suspend fun settlePendingSpinUnlocked(): Int {
+        val raw = storage.getString(GameConstants.KEY_PENDING_SPIN_JSON)
+        if (raw.isNullOrBlank()) return 0
+        // Clear pending marker before granting so concurrent/repeated calls never double-grant.
+        storage.putString(GameConstants.KEY_PENDING_SPIN_JSON, "")
+        val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return 0
+        val date = obj.optString("date", "").ifBlank { return 0 }
+        val reward = obj.optInt("reward", 0)
+        if (reward <= 0) return 0
+        val granted = grantRewardOnce(
+            idempotencyKey = "spin_$date",
             amount = reward,
             sourceBn = "লাকি স্পিন পুরস্কার",
             sourceEn = "Lucky Spin Reward",
         )
-        return index to reward
+        return if (granted) reward else 0
+    }
+
+    suspend fun performDailySpin(wheelRewards: List<Int>): Pair<Int, Int>? {
+        val result = startDailySpin(wheelRewards) ?: return null
+        settlePendingSpin()
+        return result
     }
 
     suspend fun recordGameResult(

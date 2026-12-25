@@ -3,22 +3,27 @@ package com.example.features.ludo.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.audio.SoundFeedbackManager
+import com.example.core.util.BanglaUtils
 import com.example.features.ludo.data.LudoRepository
 import com.example.features.ludo.domain.BotDifficulty
 import com.example.features.ludo.domain.DiceRoller
 import com.example.features.ludo.domain.FairRandomDiceRoller
 import com.example.features.ludo.domain.LudoAi
+import com.example.features.ludo.domain.LudoColor
 import com.example.features.ludo.domain.LudoConfig
 import com.example.features.ludo.domain.LudoEngine
 import com.example.features.ludo.domain.LudoEventType
 import com.example.features.ludo.domain.LudoGameState
 import com.example.features.ludo.domain.LudoMode
+import com.example.features.ludo.domain.LudoToken
 import com.example.features.ludo.domain.PlayerKind
 import com.example.features.ludo.domain.ShortLudoLevel
 import com.example.features.ludo.domain.ShortLudoLevels
 import com.example.features.ludo.domain.TurnPhase
 import com.example.shared.model.GameConstants
+import com.example.shared.model.LudoBoardTheme
 import com.example.shared.repository.HubRepository
+import com.example.shared.repository.SettingsRepository
 import com.example.shared.repository.WalletRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,6 +38,7 @@ class LudoViewModel(
     private val repository: LudoRepository,
     private val walletRepository: WalletRepository,
     private val hubRepository: HubRepository,
+    private val settingsRepository: SettingsRepository? = null,
     private val soundManager: SoundFeedbackManager,
     private val diceRoller: DiceRoller = FairRandomDiceRoller(),
 ) : ViewModel() {
@@ -46,14 +52,17 @@ class LudoViewModel(
     private val _isRolling = MutableStateFlow(false)
     val isRolling: StateFlow<Boolean> = _isRolling.asStateFlow()
 
-    private val _displayDice = MutableStateFlow(1)
-    val displayDice: StateFlow<Int> = _displayDice.asStateFlow()
+    private val _displayDice = MutableStateFlow<Int?>(null)
+    val displayDice: StateFlow<Int?> = _displayDice.asStateFlow()
 
     private val _isAnimatingMove = MutableStateFlow(false)
     val isAnimatingMove: StateFlow<Boolean> = _isAnimatingMove.asStateFlow()
 
     private val _lastCoinReward = MutableStateFlow(0)
     val lastCoinReward: StateFlow<Int> = _lastCoinReward.asStateFlow()
+
+    private val _hopOverrides = MutableStateFlow<Map<Pair<LudoColor, Int>, Int>>(emptyMap())
+    val hopOverrides: StateFlow<Map<Pair<LudoColor, Int>, Int>> = _hopOverrides.asStateFlow()
 
     val hasSavedGame: StateFlow<Boolean> = repository.hasSavedGame
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -86,6 +95,13 @@ class LudoViewModel(
         _config.value = _config.value.copy(botDifficulty = difficulty)
     }
 
+    fun setBoardTheme(theme: LudoBoardTheme) {
+        soundManager.playTap()
+        viewModelScope.launch {
+            settingsRepository?.setLudoBoardTheme(theme)
+        }
+    }
+
     fun startNewGame() {
         botJob?.cancel()
         soundManager.playTap()
@@ -94,7 +110,8 @@ class LudoViewModel(
         _config.value = cleanCfg
         val newState = LudoEngine.createNewGame(cleanCfg)
         _gameState.value = newState
-        _displayDice.value = 1
+        _displayDice.value = null
+        _hopOverrides.value = emptyMap()
         viewModelScope.launch { repository.saveGame(newState) }
         scheduleBotIfNeeded()
     }
@@ -114,7 +131,8 @@ class LudoViewModel(
         _config.value = cfg
         val newState = LudoEngine.createNewGame(cfg)
         _gameState.value = newState
-        _displayDice.value = 1
+        _displayDice.value = null
+        _hopOverrides.value = emptyMap()
         viewModelScope.launch { repository.saveGame(newState) }
         scheduleBotIfNeeded()
     }
@@ -128,7 +146,7 @@ class LudoViewModel(
                 _lastCoinReward.value = 0
                 _config.value = saved.config
                 _gameState.value = saved
-                _displayDice.value = saved.diceValue ?: 1
+                _displayDice.value = if (saved.phase == TurnPhase.WAITING_FOR_MOVE) saved.diceValue else null
                 onLoaded()
                 scheduleBotIfNeeded()
             } else {
@@ -160,6 +178,7 @@ class LudoViewModel(
             _displayDice.value = finalValue
             _isRolling.value = false
 
+            val prevPlayerIdx = current.currentPlayerIndex
             val next = LudoEngine.rollDice(current, finalValue)
             _gameState.value = next
             if (next.lastEvent.type == LudoEventType.TRIPLE_SIX_CANCELLED) {
@@ -167,35 +186,80 @@ class LudoViewModel(
             }
             repository.saveGame(next)
 
-            // CRITICAL RULE: NEVER auto-move when compulsory token entry is required (human must select manually!)
+            // Phase 1.3: Clear stale dice after a brief glance when turn passes directly without a move
+            if (next.phase == TurnPhase.WAITING_FOR_ROLL && next.currentPlayerIndex != prevPlayerIdx) {
+                delay(650L)
+                val latest = _gameState.value
+                if (latest != null && latest.phase == TurnPhase.WAITING_FOR_ROLL && latest.lastEvent.nonce == next.lastEvent.nonce) {
+                    _displayDice.value = null
+                }
+                scheduleBotIfNeeded()
+                return@launch
+            }
+
+            // Phase 1.1: Auto-move after 0.5s if only one legal move OR all movable tokens are in base
+            val allMovableInBase = next.legalTokenIds.isNotEmpty() &&
+                next.legalTokenIds.all { tid ->
+                    next.currentPlayer.tokens.firstOrNull { it.id == tid }?.isInBase == true
+                }
             val shouldAutoMove = next.phase == TurnPhase.WAITING_FOR_MOVE &&
-                next.legalTokenIds.size == 1 &&
-                !(next.compulsoryEntryRequired && next.currentPlayer.kind == PlayerKind.HUMAN)
+                next.currentPlayer.kind == PlayerKind.HUMAN &&
+                (next.legalTokenIds.size == 1 || allMovableInBase)
 
             if (shouldAutoMove) {
-                delay(320L)
-                performMove(next.legalTokenIds.first())
+                val expectedNonce = next.lastEvent.nonce
+                delay(500L)
+                val latest = _gameState.value
+                if (latest != null && latest.phase == TurnPhase.WAITING_FOR_MOVE && latest.lastEvent.nonce == expectedNonce) {
+                    performMove(next.legalTokenIds.first())
+                }
             } else {
                 scheduleBotIfNeeded()
             }
         }
     }
 
-    fun onTokenTapped(tokenId: Int) {
+    fun onTokenTapped(tokenId: Int, animateSteps: Boolean = true) {
         val current = _gameState.value ?: return
         if (current.currentPlayer.kind != PlayerKind.HUMAN) return
         if (current.phase != TurnPhase.WAITING_FOR_MOVE || _isRolling.value || _isAnimatingMove.value) return
         if (tokenId !in current.legalTokenIds) return
-        performMove(tokenId)
+        performMove(tokenId, animateSteps = animateSteps)
     }
 
-    private fun performMove(tokenId: Int) {
+    private fun performMove(tokenId: Int, animateSteps: Boolean = true) {
         val current = _gameState.value ?: return
         if (current.phase != TurnPhase.WAITING_FOR_MOVE) return
+        val movingPlayer = current.currentPlayer
+        val movingToken = movingPlayer.tokens.firstOrNull { it.id == tokenId } ?: return
+        val dice = current.diceValue ?: return
+
         viewModelScope.launch {
             _isAnimatingMove.value = true
-            soundManager.playTokenStep()
-            delay(180L)
+            val oldSteps = movingToken.steps
+            val targetSteps = if (movingToken.isInBase) 0 else (oldSteps + dice).coerceAtMost(LudoToken.FINISH_STEP)
+
+            // Phase 2: Step-by-step square hop animation without mutating persisted game state
+            if (animateSteps && targetSteps > oldSteps) {
+                val key = movingToken.color to movingToken.id
+                val stepDelay = if (dice >= 5) 75L else 95L
+                if (movingToken.isInBase) {
+                    _hopOverrides.value = mapOf(key to 0)
+                    soundManager.playTokenStep()
+                    delay(140L)
+                } else {
+                    for (step in (oldSteps + 1)..targetSteps) {
+                        _hopOverrides.value = mapOf(key to step)
+                        soundManager.playTokenStep()
+                        delay(stepDelay)
+                    }
+                }
+                _hopOverrides.value = emptyMap()
+            } else {
+                soundManager.playTokenStep()
+                delay(90L)
+            }
+
             val next = LudoEngine.moveToken(current, tokenId)
             _gameState.value = next
             when (next.lastEvent.type) {
@@ -208,6 +272,10 @@ class LudoViewModel(
                 else -> Unit
             }
             repository.saveGame(next)
+            // Phase 1.3: Reset dice face to neutral when waiting for next roll (never leave stale dice)
+            if (next.phase == TurnPhase.WAITING_FOR_ROLL && !next.isGameOver) {
+                _displayDice.value = null
+            }
             _isAnimatingMove.value = false
             scheduleBotIfNeeded()
         }
@@ -233,9 +301,11 @@ class LudoViewModel(
             unlockedShortLevel = true
         }
         _lastCoinReward.value = reward
+        val shortLvlNumBn = shortLvl?.let { BanglaUtils.toBanglaDigits(it.levelNumber) }
+        val playerCountBn = BanglaUtils.toBanglaDigits(state.config.playerCount)
         hubRepository.earnCoins(
             amount = reward,
-            sourceBn = if (shortLvl != null) "শর্ট লুডু লেভেল ${shortLvl.levelNumber}" else "লুডু ম্যাচ জয়",
+            sourceBn = if (shortLvlNumBn != null) "শর্ট লুডু লেভেল $shortLvlNumBn" else "লুডু ম্যাচ জয়",
             sourceEn = if (shortLvl != null) "Short Ludo Level ${shortLvl.levelNumber}" else "Ludo Match Reward",
         )
         if (humanWon) {
@@ -245,8 +315,8 @@ class LudoViewModel(
             game = "LUDO",
             won = humanWon,
             scoreValue = reward,
-            summaryBn = if (shortLvl != null) "শর্ট লুডু লেভেল ${shortLvl.levelNumber} — ${if (humanWon) "জয়" else "পরাজয়"}"
-            else "লুডু (${state.config.playerCount} জন) — ${if (humanWon) "জয়" else "পরাজয়"}",
+            summaryBn = if (shortLvlNumBn != null) "শর্ট লুডু লেভেল $shortLvlNumBn — ${if (humanWon) "জয়" else "পরাজয়"}"
+            else "লুডু ($playerCountBn জন) — ${if (humanWon) "জয়" else "পরাজয়"}",
             summaryEn = if (shortLvl != null) "Short Ludo Lv.${shortLvl.levelNumber} — ${if (humanWon) "Win" else "Loss"}"
             else "Ludo (${state.config.playerCount}P) — ${if (humanWon) "Win" else "Loss"}",
             levelsDelta = if (unlockedShortLevel) 1 else 0,

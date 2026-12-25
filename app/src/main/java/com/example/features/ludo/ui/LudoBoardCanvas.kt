@@ -1,6 +1,8 @@
 package com.example.features.ludo.ui
 
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -24,15 +26,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.example.core.i18n.AppLanguage
+import com.example.core.i18n.LocalAppLanguage
+import com.example.core.util.BanglaUtils
 import com.example.features.ludo.domain.LudoBoardGeometry
 import com.example.features.ludo.domain.LudoColor
 import com.example.features.ludo.domain.LudoEventType
@@ -40,6 +47,7 @@ import com.example.features.ludo.domain.LudoGameState
 import com.example.features.ludo.domain.LudoToken
 import com.example.features.ludo.domain.PlayerKind
 import com.example.features.ludo.domain.TurnPhase
+import com.example.shared.model.LudoBoardTheme
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.StarGold
 import kotlin.math.PI
@@ -54,24 +62,33 @@ private data class RenderedToken(
     val isCurrentTurn: Boolean,
 )
 
+private data class BoardCacheKey(
+    val size: IntSize,
+    val theme: LudoBoardTheme,
+    val bambooTrim: Boolean,
+)
+
 /**
- * Interactive 15x15 NOIR ZONE luxury metallic Ludo board Canvas.
+ * Interactive 15x15 Ludo board Canvas supporting both:
+ * - [LudoBoardTheme.DESHI_COURTYARD]: Warm cream & bamboo village courtyard board
+ * - [LudoBoardTheme.ROYAL_OBSIDIAN]: Classic black & antique gold metallic board
  *
- * Performance: The intricate static vector board (4 floral mandalas, infinity-chain borders,
- * 52 beveled obsidian tiles, 20 glossy colored home tiles, sunburst safe rings, gold arrows,
- * and embossed NOIR ZONE emblem) is rasterized ONCE per pixel size into an ImageBitmap cache so
- * every animated token/pulse/burst frame renders at a locked 60 FPS with minimal GPU work.
- *
- * IMPORTANT: The board itself ALWAYS remains completely stationary (never shakes, zooms, or rotates).
+ * Static board geometry is cached in an ImageBitmap keyed by (size, theme, bambooTrim) for locked 60 FPS.
+ * The board itself ALWAYS remains completely stationary (never shakes, zooms, or rotates).
  */
 @Composable
 fun LudoBoardCanvas(
     state: LudoGameState,
     onTokenTapped: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    hopOverrides: Map<Pair<LudoColor, Int>, Int> = emptyMap(),
+    boardTheme: LudoBoardTheme = LudoBoardTheme.DESHI_COURTYARD,
+    bambooTrim: Boolean = false,
+    animationsEnabled: Boolean = true,
 ) {
+    val lang = LocalAppLanguage.current
     val pulseTransition = rememberInfiniteTransition(label = "ludo_pulse")
-    val pulseScale by pulseTransition.animateFloat(
+    val animatedPulse by pulseTransition.animateFloat(
         initialValue = 0.92f,
         targetValue = 1.24f,
         animationSpec = infiniteRepeatable(
@@ -80,6 +97,7 @@ fun LudoBoardCanvas(
         ),
         label = "pulse_scale",
     )
+    val pulseScale = if (animationsEnabled) animatedPulse else 1.08f
 
     // In-place capture burst animation (zero board movement!)
     val burstProgress = remember { Animatable(1f) }
@@ -89,7 +107,12 @@ fun LudoBoardCanvas(
     val moveRippleProgress = remember { Animatable(1f) }
     var rippleGlobalIdx by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(state.lastEvent.nonce) {
+    LaunchedEffect(state.lastEvent.nonce, animationsEnabled) {
+        if (!animationsEnabled) {
+            burstProgress.snapTo(1f)
+            moveRippleProgress.snapTo(1f)
+            return@LaunchedEffect
+        }
         val ev = state.lastEvent
         if (ev.type == LudoEventType.CAPTURED && ev.capturedGlobalIndex != null) {
             burstGlobalIdx = ev.capturedGlobalIndex
@@ -104,12 +127,17 @@ fun LudoBoardCanvas(
         }
     }
 
-    // Offscreen bitmap cache keyed by exact pixel size
     var cachedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var cachedSize by remember { mutableStateOf(IntSize.Zero) }
+    var cachedKey by remember { mutableStateOf<BoardCacheKey?>(null) }
 
-    val allTokens = state.players.flatMap { it.tokens }
-    val groupedByPos = allTokens.groupBy { LudoBoardGeometry.tokenCoordinates(it) }
+    // Apply transient step-by-step hop overrides without altering saved gameState
+    val visualTokens = state.players.flatMap { p ->
+        p.tokens.map { token ->
+            val overrideStep = hopOverrides[token.color to token.id]
+            if (overrideStep != null) token.copy(steps = overrideStep) else token
+        }
+    }
+    val groupedByPos = visualTokens.groupBy { LudoBoardGeometry.tokenCoordinates(it) }
 
     val targetPositions: Map<Pair<LudoColor, Int>, Offset> = buildMap {
         groupedByPos.forEach { (baseCoord, list) ->
@@ -131,15 +159,28 @@ fun LudoBoardCanvas(
     }
 
     val animatedPositions = mutableMapOf<Pair<LudoColor, Int>, Offset>()
-    for (token in allTokens) {
+    for (token in visualTokens) {
         val key = token.color to token.id
         val target = targetPositions.getValue(key)
         val animated by animateOffsetAsState(
             targetValue = target,
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+            animationSpec = if (animationsEnabled) {
+                spring(dampingRatio = 0.78f, stiffness = 520f)
+            } else {
+                tween(durationMillis = 0)
+            },
             label = "tok_${token.color.name}_${token.id}",
         )
         animatedPositions[key] = animated
+    }
+
+    // Track/home-stretch stack counts (>=2 tokens on same cell) for clear stack readability
+    val stackBadges = groupedByPos.mapNotNull { (coord, list) ->
+        if (list.size >= 2 && list.none { it.isInBase || it.isFinished }) {
+            coord to list.size
+        } else {
+            null
+        }
     }
 
     val currentColor = state.currentPlayer.color
@@ -151,13 +192,13 @@ fun LudoBoardCanvas(
             .fillMaxWidth()
             .aspectRatio(1f)
             .testTag("ludo_board_canvas")
-            .pointerInput(state.currentPlayerIndex, state.phase, state.legalTokenIds, allTokens) {
+            .pointerInput(state.currentPlayerIndex, state.phase, state.legalTokenIds, visualTokens) {
                 detectTapGestures { tapOffset ->
                     if (!humanWaitingForMove) return@detectTapGestures
                     val (boardOrigin, boardSide) = computeBoardRect(size.width.toFloat(), size.height.toFloat())
                     val cell = boardSide / LudoBoardGeometry.BOARD_SIZE.toFloat()
                     var bestId: Int? = null
-                    var bestDist = cell * 1.18f
+                    var bestDist = cell * 1.38f
                     for (token in state.currentPlayer.tokens) {
                         if (token.id !in state.legalTokenIds) continue
                         val pos = animatedPositions[token.color to token.id] ?: continue
@@ -177,9 +218,9 @@ fun LudoBoardCanvas(
         val pxH = size.height.toInt().coerceAtLeast(1)
         val (boardOrigin, boardSide) = computeBoardRect(size.width, size.height)
         val cell = boardSide / LudoBoardGeometry.BOARD_SIZE.toFloat()
+        val desiredKey = BoardCacheKey(IntSize(pxW, pxH), boardTheme, bambooTrim)
 
-        // Cache the full static vector board on first draw or resize for locked 60 FPS
-        val boardImg = if (cachedBitmap != null && cachedSize == IntSize(pxW, pxH)) {
+        val boardImg = if (cachedBitmap != null && cachedKey == desiredKey) {
             cachedBitmap!!
         } else {
             val bmp = Bitmap.createBitmap(pxW, pxH, Bitmap.Config.ARGB_8888)
@@ -190,15 +231,18 @@ fun LudoBoardCanvas(
                 canvas = ComposeCanvas(android.graphics.Canvas(bmp)),
                 size = Size(pxW.toFloat(), pxH.toFloat()),
             ) {
-                drawLuxuryBoardStatic(boardOrigin, boardSide)
+                if (boardTheme == LudoBoardTheme.DESHI_COURTYARD) {
+                    drawDeshiBoardStatic(boardOrigin, boardSide, bambooTrim)
+                } else {
+                    drawLuxuryBoardStatic(boardOrigin, boardSide)
+                }
             }
             bmp.asImageBitmap().also {
                 cachedBitmap = it
-                cachedSize = IntSize(pxW, pxH)
+                cachedKey = desiredKey
             }
         }
 
-        // Single GPU blit for the entire ornate static board
         drawImage(image = boardImg)
 
         // Subtle landing ripple on destination cell (board stays completely stationary!)
@@ -208,8 +252,13 @@ fun LudoBoardCanvas(
                 val pos = LudoBoardGeometry.mainTrack[gIdx]
                 val cx = boardOrigin.x + (pos.col + 0.5f) * cell
                 val cy = boardOrigin.y + (pos.row + 0.5f) * cell
+                val ringColor = if (boardTheme == LudoBoardTheme.DESHI_COURTYARD) {
+                    DeshiBoardPalette.MarigoldRich
+                } else {
+                    LudoBoardPalette.GoldBright
+                }
                 drawCircle(
-                    color = LudoBoardPalette.GoldBright.copy(alpha = (1f - p) * 0.78f),
+                    color = ringColor.copy(alpha = (1f - p) * 0.78f),
                     radius = cell * (0.34f + p * 0.48f),
                     center = Offset(cx, cy),
                     style = Stroke(width = 4f * (1f - p) + 1f),
@@ -217,8 +266,8 @@ fun LudoBoardCanvas(
             }
         }
 
-        // Dynamic 3D metallic glossy game tokens
-        val rendered = allTokens.map { token ->
+        // Dynamic game tokens
+        val rendered = visualTokens.map { token ->
             val pos = animatedPositions.getValue(token.color to token.id)
             val isCurrent = token.color == currentColor
             val isLegal = isCurrent && state.phase == TurnPhase.WAITING_FOR_MOVE && token.id in state.legalTokenIds
@@ -231,16 +280,48 @@ fun LudoBoardCanvas(
         }.sortedBy { if (it.isLegal) 2 else if (it.isCurrentTurn) 1 else 0 }
 
         rendered.forEach { item ->
-            drawLuxuryToken(
-                center = item.center,
-                color = item.token.color,
-                cell = cell,
-                isLegal = item.isLegal,
-                highlightTap = humanWaitingForMove,
-                compulsoryEntry = state.compulsoryEntryRequired,
-                isInBase = item.token.isInBase,
-                pulseScale = pulseScale,
-            )
+            if (boardTheme == LudoBoardTheme.DESHI_COURTYARD) {
+                drawDeshiToken(
+                    center = item.center,
+                    color = item.token.color,
+                    cell = cell,
+                    isLegal = item.isLegal,
+                    highlightTap = humanWaitingForMove,
+                    compulsoryEntry = state.compulsoryEntryRequired,
+                    isInBase = item.token.isInBase,
+                    pulseScale = pulseScale,
+                )
+            } else {
+                drawLuxuryToken(
+                    center = item.center,
+                    color = item.token.color,
+                    cell = cell,
+                    isLegal = item.isLegal,
+                    highlightTap = humanWaitingForMove,
+                    compulsoryEntry = state.compulsoryEntryRequired,
+                    isInBase = item.token.isInBase,
+                    pulseScale = pulseScale,
+                )
+            }
+        }
+
+        // Crisp numeric stack badge when 2+ tokens share the same track/home-stretch square
+        if (stackBadges.isNotEmpty()) {
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textSize = cell * 0.30f
+                textAlign = Paint.Align.CENTER
+                color = android.graphics.Color.WHITE
+            }
+            val badgeR = cell * 0.21f
+            stackBadges.forEach { (coord, count) ->
+                val bx = boardOrigin.x + (coord.first + 0.33f) * cell
+                val by = boardOrigin.y + (coord.second - 0.33f) * cell
+                drawCircle(color = Color.White, radius = badgeR + 1.6f, center = Offset(bx, by))
+                drawCircle(color = AltaTerracotta, radius = badgeR, center = Offset(bx, by))
+                val label = if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(count) else count.toString()
+                drawContext.canvas.nativeCanvas.drawText(label, bx, by + badgePaint.textSize * 0.36f, badgePaint)
+            }
         }
 
         // In-place capture burst & sparkle particles (ZERO board shake!)
@@ -279,10 +360,6 @@ fun LudoBoardCanvas(
     }
 }
 
-/**
- * Reserves sleek outer metallic frame margins around the exact 15x15 playable grid,
- * leaving room for the 3D beveled gold lower lip at the bottom edge.
- */
 private fun computeBoardRect(width: Float, height: Float): Pair<Offset, Float> {
     val sideInset = width * 0.044f
     val topInset = height * 0.042f

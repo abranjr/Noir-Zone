@@ -2,10 +2,13 @@ package com.example
 
 import com.example.core.data.GameStorageRepository
 import com.example.shared.model.GameConstants
+import com.example.shared.model.LudoBoardTheme
 import com.example.shared.repository.HubRepository
+import com.example.shared.repository.LocalSettingsRepository
 import com.example.shared.repository.LocalWalletRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -79,6 +82,31 @@ class HubRepositoryTest {
     }
 
     @Test
+    fun deferredLuckySpinPersistsBeforeGrantAndSettlesExactlyOnce() = runBlocking {
+        val storage = FakeStorageRepository()
+        val wallet = LocalWalletRepository(storage)
+        val hub = HubRepository(storage, wallet)
+
+        val startCoins = wallet.getCoins()
+        val started = hub.startDailySpin(listOf(25, 50, 75))
+        assertTrue(started != null)
+        val expectedReward = started!!.second
+
+        // Coins must NOT be granted while wheel is still spinning.
+        assertEquals(startCoins, wallet.getCoins())
+
+        // Second spin attempt on the same day must be blocked without premature payout.
+        assertEquals(null, hub.startDailySpin(listOf(25, 50, 75)))
+        assertEquals(startCoins, wallet.getCoins())
+
+        // Settling grants exactly once; repeated settle returns 0.
+        assertEquals(expectedReward, hub.settlePendingSpin())
+        assertEquals(startCoins + expectedReward, wallet.getCoins())
+        assertEquals(0, hub.settlePendingSpin())
+        assertEquals(startCoins + expectedReward, wallet.getCoins())
+    }
+
+    @Test
     fun backupVerifiesChecksumAndNeverDowngradesCoins() = runBlocking {
         val storage = FakeStorageRepository()
         val wallet = LocalWalletRepository(storage)
@@ -94,5 +122,24 @@ class HubRepositoryTest {
         wallet.addCoins(300) // now 520
         assertTrue(hub.importBackupJson(validJson))
         assertEquals(520, wallet.getCoins())
+    }
+
+    @Test
+    fun ludoBoardThemeDefaultsSafelyPersistsAndSurvivesReset() = runBlocking {
+        assertEquals(LudoBoardTheme.DESHI_COURTYARD, LudoBoardTheme.fromId(null))
+        assertEquals(LudoBoardTheme.DESHI_COURTYARD, LudoBoardTheme.fromId("unknown_theme"))
+        assertEquals(LudoBoardTheme.DESHI_COURTYARD, LudoBoardTheme.fromId(LudoBoardTheme.DESHI_COURTYARD.id))
+        assertEquals(LudoBoardTheme.ROYAL_OBSIDIAN, LudoBoardTheme.fromId(LudoBoardTheme.ROYAL_OBSIDIAN.id))
+
+        val storage = FakeStorageRepository()
+        val settingsRepo = LocalSettingsRepository(storage)
+
+        assertEquals(LudoBoardTheme.DESHI_COURTYARD, settingsRepo.settings.first().ludoBoardTheme)
+
+        settingsRepo.setLudoBoardTheme(LudoBoardTheme.ROYAL_OBSIDIAN)
+        assertEquals(LudoBoardTheme.ROYAL_OBSIDIAN, settingsRepo.settings.first().ludoBoardTheme)
+
+        settingsRepo.resetAllProgress()
+        assertEquals(LudoBoardTheme.ROYAL_OBSIDIAN, settingsRepo.settings.first().ludoBoardTheme)
     }
 }

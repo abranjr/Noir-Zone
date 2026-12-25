@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppLanguage
+import com.example.core.util.BanglaUtils
 import com.example.shared.model.TxStatus
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiBadge
@@ -91,7 +92,7 @@ fun TransactionsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (lang == AppLanguage.BANGLA) tx.sourceBn else tx.sourceEn,
+                                        text = if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(tx.sourceBn) else tx.sourceEn,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = CourtyardInk,
                                     )

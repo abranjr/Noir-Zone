@@ -268,7 +268,7 @@ fun WordPuzzleScreen(
                 Text(
                     AppStrings.pick(
                         lang,
-                        "একটি সঠিক অক্ষর বসানোর জন্য ${GameConstants.WORD_HINT_COST} কয়েন খরচ হবে।",
+                        "একটি সঠিক অক্ষর বসানোর জন্য ${formatCount(lang, GameConstants.WORD_HINT_COST)} কয়েন খরচ হবে।",
                         "This will deduct ${GameConstants.WORD_HINT_COST} coins to lock one correct letter.",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -446,7 +446,7 @@ private fun WordLevelPickerContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(AppStrings.pick(lang, "আজকের বিশেষ ধাঁধা", "Daily Special Puzzle"), style = MaterialTheme.typography.titleMedium, color = CourtyardInk)
                         Text(
-                            text = "${BanglaUtils.formatBanglaDateToday()} • +${formatCount(lang, GameConstants.WORD_DAILY_REWARD)} ${AppStrings.coinsLabel(lang)}",
+                            text = "${BanglaUtils.formatDateToday(lang == AppLanguage.BANGLA)} • +${formatCount(lang, GameConstants.WORD_DAILY_REWARD)} ${AppStrings.coinsLabel(lang)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MarigoldDeep,
                         )
@@ -564,7 +564,7 @@ private fun WordPlayingContent(
                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Timer, contentDescription = null, tint = CourtyardInkSoft, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("${formatCount(lang, state.elapsedSeconds)}s", style = MaterialTheme.typography.labelSmall, color = CourtyardInk)
+                        Text("${formatCount(lang, state.elapsedSeconds)}${AppStrings.pick(lang, " সে.", "s")}", style = MaterialTheme.typography.labelSmall, color = CourtyardInk)
                     }
                 }
             }

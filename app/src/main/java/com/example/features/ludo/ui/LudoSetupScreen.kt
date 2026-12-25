@@ -62,11 +62,13 @@ import com.example.core.util.BanglaUtils
 import com.example.features.ludo.domain.BotDifficulty
 import com.example.features.ludo.domain.LudoMode
 import com.example.features.ludo.domain.ShortLudoLevels
+import com.example.shared.model.LudoBoardTheme
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiBadge
 import com.example.shared.ui.DeshiCourtyardBackground
 import com.example.shared.ui.RoundedDeshiCard
 import com.example.shared.ui.TactileActionButton
+import com.example.shared.ui.formatCount
 import com.example.ui.theme.AltaTerracotta
 import com.example.ui.theme.AltaTerracottaLight
 import com.example.ui.theme.CorrectGreen
@@ -83,6 +85,7 @@ import com.example.ui.theme.PaddyGreenLight
 @Composable
 fun LudoSetupScreen(
     viewModel: LudoViewModel,
+    boardTheme: LudoBoardTheme = LudoBoardTheme.DESHI_COURTYARD,
     onBack: () -> Unit,
     onStartGame: () -> Unit,
 ) {
@@ -193,7 +196,7 @@ fun LudoSetupScreen(
                             .testTag("ludo_tab_regular"),
                     )
                     SelectablePillButton(
-                        text = "${AppStrings.shortLudoTitle(lang)} (${BanglaUtils.toBanglaDigits(completedShort.size)}/${BanglaUtils.toBanglaDigits(ShortLudoLevels.all.size)})",
+                        text = "${AppStrings.shortLudoTitle(lang)} (${formatCount(lang, completedShort.size)}/${formatCount(lang, ShortLudoLevels.all.size)})",
                         selected = showShortTab,
                         accent = PaddyGreen,
                         softBg = PaddyGreenLight,
@@ -249,7 +252,7 @@ fun LudoSetupScreen(
                                             isDone -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White)
                                             !isUnlocked -> Icon(Icons.Rounded.Lock, contentDescription = null, tint = CourtyardInkSoft)
                                             else -> Text(
-                                                text = BanglaUtils.toBanglaDigits(lvl.levelNumber),
+                                                text = formatCount(lang, lvl.levelNumber),
                                                 style = MaterialTheme.typography.titleLarge,
                                                 color = CourtyardInk,
                                             )
@@ -270,7 +273,7 @@ fun LudoSetupScreen(
                                     )
                                 }
                                 DeshiBadge(
-                                    text = if (isDone) AppStrings.completed(lang) else "+${lvl.coinReward}",
+                                    text = if (isDone) AppStrings.completed(lang) else "+${formatCount(lang, lvl.coinReward)}",
                                     containerColor = if (isDone) CorrectGreen.copy(alpha = 0.16f) else MarigoldLight,
                                     contentColor = if (isDone) CorrectGreen else MarigoldDeep,
                                 )
@@ -383,6 +386,24 @@ fun LudoSetupScreen(
                         }
                     }
 
+                    SetupSectionCard(title = AppStrings.pick(lang, "বোর্ডের নকশা", "Board Style")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            LudoBoardTheme.entries.forEach { theme ->
+                                SelectablePillButton(
+                                    text = AppStrings.pick(lang, theme.bnLabel, theme.enLabel),
+                                    selected = boardTheme == theme,
+                                    accent = if (theme == LudoBoardTheme.DESHI_COURTYARD) PaddyGreen else MarigoldDeep,
+                                    softBg = if (theme == LudoBoardTheme.DESHI_COURTYARD) PaddyGreenLight else MarigoldLight,
+                                    onClick = { viewModel.setBoardTheme(theme) },
+                                    modifier = Modifier.weight(1f).testTag("ludo_board_theme_${theme.id}"),
+                                )
+                            }
+                        }
+                    }
+
                     TactileActionButton(
                         text = AppStrings.pick(lang, "নতুন খেলা শুরু করুন", "Start New Match"),
                         onClick = {
@@ -398,8 +419,8 @@ fun LudoSetupScreen(
                 Text(
                     text = AppStrings.pick(
                         lang,
-                        "নিয়ম: বেসে গুটি থাকলে ৬ পড়লে বের করা বাধ্যতামূলক (নিজে নির্বাচন করুন) • পরপর তিনবার ৬ বাতিল • তারা ও শুরুর ঘর নিরাপদ",
-                        "Rules: Rolling 6 makes leaving base compulsory (select manually) • Three 6s cancel the 3rd • Star & start squares are safe",
+                        "নিয়ম: বেসে গুটি থাকলে ৬ পড়লে বের করা বাধ্যতামূলক • পরপর তিনবার ৬ বাতিল • তারা ও শুরুর ঘর নিরাপদ",
+                        "Rules: Rolling 6 makes leaving base compulsory • Three 6s cancel the 3rd • Star & start squares are safe",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = CourtyardInkSoft,

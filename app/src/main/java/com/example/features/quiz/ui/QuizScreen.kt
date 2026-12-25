@@ -301,7 +301,7 @@ fun QuizScreen(
                 Text(
                     AppStrings.pick(
                         lang,
-                        "এটির জন্য আপনার $cost কয়েন খরচ হবে।",
+                        "এটির জন্য আপনার ${formatCount(lang, cost)} কয়েন খরচ হবে।",
                         "This will deduct $cost coins from your wallet.",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -931,9 +931,9 @@ private fun QuizPlayingContent(
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = when {
-                                state.usedFiftyFifty -> "50:50 ✓"
-                                state.freeQuizHints > 0 -> "50:50 (${AppStrings.pick(lang, "ফ্রি", "Free")} ${formatCount(lang, state.freeQuizHints)})"
-                                else -> "50:50 (${formatCount(lang, GameConstants.QUIZ_FIFTY_FIFTY_COST)})"
+                                state.usedFiftyFifty -> "${AppStrings.pick(lang, "৫০:৫০", "50:50")} ✓"
+                                state.freeQuizHints > 0 -> "${AppStrings.pick(lang, "৫০:৫০", "50:50")} (${AppStrings.pick(lang, "ফ্রি", "Free")} ${formatCount(lang, state.freeQuizHints)})"
+                                else -> "${AppStrings.pick(lang, "৫০:৫০", "50:50")} (${formatCount(lang, GameConstants.QUIZ_FIFTY_FIFTY_COST)})"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             color = CourtyardInk,

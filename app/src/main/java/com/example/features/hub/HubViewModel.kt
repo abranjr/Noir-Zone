@@ -3,6 +3,7 @@ package com.example.features.hub
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.audio.SoundFeedbackManager
+import com.example.core.util.BanglaUtils
 import com.example.shared.model.AppSettings
 import com.example.shared.model.GameConstants
 import com.example.shared.model.PlayerStatsSnapshot
@@ -35,16 +36,31 @@ class HubViewModel(
     private val _feedback = MutableStateFlow<Pair<String, String>?>(null)
     val feedback: StateFlow<Pair<String, String>?> = _feedback.asStateFlow()
 
+    private val _pendingSpinPopup = MutableStateFlow<Int?>(null)
+    val pendingSpinPopup: StateFlow<Int?> = _pendingSpinPopup.asStateFlow()
+
     init {
-        refresh()
+        viewModelScope.launch {
+            val settled = hubRepository.settlePendingSpin()
+            if (settled > 0) {
+                _pendingSpinPopup.value = settled
+            }
+            hubRepository.refresh()
+        }
     }
 
     fun refresh() {
-        viewModelScope.launch { hubRepository.refresh() }
+        viewModelScope.launch {
+            hubRepository.refresh()
+        }
     }
 
     fun clearFeedback() {
         _feedback.value = null
+    }
+
+    fun clearSpinPopup() {
+        _pendingSpinPopup.value = null
     }
 
     fun buyItem(itemId: String) {
@@ -70,7 +86,7 @@ class HubViewModel(
             val reward = hubRepository.claimDailyLoginReward()
             if (reward > 0) {
                 soundManager.playVictory()
-                _feedback.value = "+$reward কয়েন সংগৃহীত হয়েছে!" to "+$reward coins claimed!"
+                _feedback.value = "+${BanglaUtils.toBanglaDigits(reward)} কয়েন সংগৃহীত হয়েছে!" to "+$reward coins claimed!"
             } else {
                 _feedback.value = "আজকের পুরস্কার ইতিমধ্যে নেওয়া হয়েছে।" to "Today's reward is already claimed."
             }
@@ -103,6 +119,22 @@ class HubViewModel(
             if (ok) {
                 soundManager.playVictory()
                 _feedback.value = "ইভেন্ট পুরস্কার সংগৃহীত হয়েছে!" to "Event reward claimed!"
+            }
+        }
+    }
+
+    suspend fun startSpin(rewards: List<Int>): Pair<Int, Int>? {
+        return hubRepository.startDailySpin(rewards)
+    }
+
+    fun completeSpin(showPopup: Boolean = true) {
+        viewModelScope.launch {
+            val settled = hubRepository.settlePendingSpin()
+            if (settled > 0) {
+                soundManager.playVictory()
+                if (showPopup) {
+                    _pendingSpinPopup.value = settled
+                }
             }
         }
     }

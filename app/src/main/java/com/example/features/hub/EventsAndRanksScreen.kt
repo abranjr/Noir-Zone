@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppLanguage
+import com.example.core.util.BanglaUtils
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiBadge
 import com.example.shared.ui.DeshiCourtyardBackground
@@ -225,7 +226,12 @@ fun EventsAndRanksScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("ALL" to AppStrings.pick(lang, "সব", "All"), "LUDO" to "Ludo", "QUIZ" to "Quiz", "WORD" to "Word").forEach { (k, label) ->
+                        listOf(
+                            "ALL" to AppStrings.pick(lang, "সব", "All"),
+                            "LUDO" to AppStrings.pick(lang, "লুডু", "Ludo"),
+                            "QUIZ" to AppStrings.pick(lang, "কুইজ", "Quiz"),
+                            "WORD" to AppStrings.pick(lang, "শব্দ", "Word"),
+                        ).forEach { (k, label) ->
                             val sel = selectedGame == k
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -287,7 +293,7 @@ fun EventsAndRanksScreen(
                                         Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                             Text(snap.playerName, style = MaterialTheme.typography.labelLarge, color = CourtyardInk)
                                             Text(
-                                                if (lang == AppLanguage.BANGLA) entry.summaryBn else entry.summaryEn,
+                                                if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(entry.summaryBn) else entry.summaryEn,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = CourtyardInkSoft,
                                             )

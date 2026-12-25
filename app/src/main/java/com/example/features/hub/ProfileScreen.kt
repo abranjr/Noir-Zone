@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppLanguage
+import com.example.core.util.BanglaUtils
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiBadge
 import com.example.shared.ui.DeshiCourtyardBackground
@@ -230,8 +231,8 @@ fun ProfileScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (lang == AppLanguage.BANGLA) entry.summaryBn else entry.summaryEn, style = MaterialTheme.typography.titleSmall, color = CourtyardInk)
-                                    Text(entry.dateKey, style = MaterialTheme.typography.labelSmall, color = CourtyardInkSoft)
+                                    Text(if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(entry.summaryBn) else entry.summaryEn, style = MaterialTheme.typography.titleSmall, color = CourtyardInk)
+                                    Text(BanglaUtils.formatDateKey(entry.dateKey, lang == AppLanguage.BANGLA), style = MaterialTheme.typography.labelSmall, color = CourtyardInkSoft)
                                 }
                                 DeshiBadge(
                                     text = if (entry.won) AppStrings.pick(lang, "জয়", "Win") else AppStrings.pick(lang, "শেষ", "Played"),

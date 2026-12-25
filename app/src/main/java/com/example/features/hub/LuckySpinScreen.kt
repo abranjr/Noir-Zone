@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,10 +87,17 @@ fun LuckySpinScreen(
     }
     val rotation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val wonReward by viewModel.pendingSpinPopup.collectAsStateWithLifecycle()
     var spinning by remember { mutableStateOf(false) }
-    var wonReward by remember { mutableStateOf<Int?>(null) }
 
-    val spunToday = snap.lastSpinDate == BanglaUtils.todayDateKey()
+    val spunToday = snap.lastSpinDate == BanglaUtils.todayDateKey() && !spinning
+
+    DisposableEffect(Unit) {
+        onDispose {
+            // If user leaves mid-spin, ensure the persisted reward is settled exactly once.
+            viewModel.completeSpin(showPopup = false)
+        }
+    }
 
     DeshiCourtyardBackground {
         Column(
@@ -153,7 +161,8 @@ fun LuckySpinScreen(
                                 isFakeBoldText = true
                                 isAntiAlias = true
                             }
-                            drawContext.canvas.nativeCanvas.drawText("+$value", tx, ty + paint.textSize * 0.35f, paint)
+                            val sliceLabel = "+${formatCount(lang, value)}"
+                            drawContext.canvas.nativeCanvas.drawText(sliceLabel, tx, ty + paint.textSize * 0.35f, paint)
                         }
                         drawCircle(color = CourtyardCard, radius = radius * 0.14f, center = center)
                         drawCircle(color = MarigoldGold, radius = radius * 0.10f, center = center)
@@ -176,19 +185,24 @@ fun LuckySpinScreen(
                     containerColor = AltaTerracotta,
                     onClick = {
                         scope.launch {
-                            val result = viewModel.performSpin(rewards) ?: return@launch
+                            val result = viewModel.startSpin(rewards) ?: return@launch
                             spinning = true
-                            val (idx, reward) = result
+                            val (idx, _) = result
                             val sweep = 360f / rewards.size
                             val targetAngle = 360f * 5f + (360f - (idx * sweep + sweep / 2f))
-                            if (settings.animationsEnabled) {
-                                rotation.snapTo(0f)
-                                rotation.animateTo(targetAngle, tween(2800, easing = FastOutSlowInEasing))
-                            } else {
-                                rotation.snapTo(targetAngle)
+                            var completed = false
+                            try {
+                                if (settings.animationsEnabled) {
+                                    rotation.snapTo(0f)
+                                    rotation.animateTo(targetAngle, tween(2800, easing = FastOutSlowInEasing))
+                                } else {
+                                    rotation.snapTo(targetAngle)
+                                }
+                                completed = true
+                            } finally {
+                                spinning = false
+                                viewModel.completeSpin(showPopup = completed)
                             }
-                            spinning = false
-                            wonReward = reward
                         }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("lucky_spin_button"),
@@ -206,7 +220,7 @@ fun LuckySpinScreen(
 
     wonReward?.let { amount ->
         AlertDialog(
-            onDismissRequest = { wonReward = null },
+            onDismissRequest = { viewModel.clearSpinPopup() },
             containerColor = CourtyardCard,
             icon = { Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = MarigoldDeep, modifier = Modifier.size(48.dp)) },
             title = { Text(AppStrings.pick(lang, "অভিনন্দন!", "Congratulations!"), style = MaterialTheme.typography.headlineMedium) },
@@ -221,7 +235,7 @@ fun LuckySpinScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { wonReward = null }) {
+                TextButton(onClick = { viewModel.clearSpinPopup() }) {
                     Text(AppStrings.close(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
                 }
             },

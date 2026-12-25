@@ -13,6 +13,17 @@ enum class GameDifficulty(
     HARD("কঠিন", "Hard", 18, 40),
 }
 
+enum class LudoBoardTheme(val id: String, val bnLabel: String, val enLabel: String) {
+    DESHI_COURTYARD("deshi_courtyard", "দেশি উঠোন", "Village Courtyard"),
+    ROYAL_OBSIDIAN("royal_obsidian", "কালো-সোনালি", "Black & Gold"),
+    ;
+
+    companion object {
+        fun fromId(raw: String?): LudoBoardTheme =
+            entries.firstOrNull { it.id == raw } ?: DESHI_COURTYARD
+    }
+}
+
 data class AppSettings(
     val soundEnabled: Boolean = true,
     val musicEnabled: Boolean = false,
@@ -23,6 +34,7 @@ data class AppSettings(
     val quizQuestionCount: Int = 10,
     val wordTimerEnabled: Boolean = false,
     val playerName: String = "খেলোয়াড়",
+    val ludoBoardTheme: LudoBoardTheme = LudoBoardTheme.DESHI_COURTYARD,
 )
 
 enum class TxStatus { SUCCESS, FAILED }
@@ -52,8 +64,8 @@ object StoreCatalog {
         StoreItem("board_bamboo", "বাঁশের নকশা বোর্ড", "Bamboo Trim Board", "উষ্ণ গ্রাম্য বাঁশ রঙের লুডু বর্ডার", "Warm village bamboo Ludo border", 150, "ludo"),
         StoreItem("badge_star", "সোনালি তারকা ব্যাজ", "Golden Star Badge", "প্রোফাইলে বিশেষ তারকা চিহ্ন", "Special star badge on your profile", 100, "profile"),
         StoreItem("badge_crown", "চ্যাম্পিয়ন মুকুট", "Champion Crown", "শীর্ষ খেলোয়াড়দের রাজকীয় ব্যাজ", "Royal crown badge for champions", 220, "profile"),
-        StoreItem("quiz_hint_pack", "কুইজ হিন্ট প্যাক (৩x)", "Quiz Hint Pack (3x)", "৩টি ফ্রি ৫০:৫০ কুইজ হিন্ট", "3 free 50:50 Quiz hints", 90, "quiz"),
-        StoreItem("word_hint_pack", "ধাঁধা হিন্ট প্যাক (৩x)", "Word Hint Pack (3x)", "৩টি ফ্রি শব্দ ধাঁধার অক্ষর হিন্ট", "3 free Word Puzzle letter hints", 90, "word"),
+        StoreItem("quiz_hint_pack", "কুইজ হিন্ট প্যাক (৩টি)", "Quiz Hint Pack (3x)", "৩টি ফ্রি ৫০:৫০ কুইজ হিন্ট", "3 free 50:50 Quiz hints", 90, "quiz"),
+        StoreItem("word_hint_pack", "ধাঁধা হিন্ট প্যাক (৩টি)", "Word Hint Pack (3x)", "৩টি ফ্রি শব্দ ধাঁধার অক্ষর হিন্ট", "3 free Word Puzzle letter hints", 90, "word"),
     )
 }
 
@@ -191,6 +203,7 @@ object GameConstants {
     const val KEY_STATS_JSON = "player_stats_summary_json"
     const val KEY_HISTORY_JSON = "player_game_history_json"
     const val KEY_SPIN_LAST_DATE = "lucky_spin_last_date"
+    const val KEY_PENDING_SPIN_JSON = "lucky_spin_pending_json"
     const val KEY_SPIN_HISTORY = "lucky_spin_history_json"
     const val KEY_FREE_QUIZ_HINTS = "hints_free_quiz"
     const val KEY_FREE_WORD_HINTS = "hints_free_word"
@@ -198,4 +211,5 @@ object GameConstants {
     const val KEY_QUIZ_LEVELS_COMPLETED = "quiz_levels_completed"
     const val KEY_TUTORIAL_SEEN_PREFIX = "tutorial_seen_"
     const val KEY_CLAIMED_REWARD_IDS = "integrity_claimed_rewards"
+    const val KEY_LUDO_BOARD_THEME = "setting_ludo_board_theme"
 }

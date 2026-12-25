@@ -39,4 +39,10 @@ class BanglaUtilsTest {
         assertEquals(idx1, idx2)
         assertTrue(idx1 in 0 until 50)
     }
+
+    @Test
+    fun formatsDateKeyInBanglaAndEnglish() {
+        assertEquals("২৫ ডিসেম্বর ২০২৬", BanglaUtils.formatDateKey("2026-12-25", isBangla = true))
+        assertEquals("25 Dec 2026", BanglaUtils.formatDateKey("2026-12-25", isBangla = false))
+    }
 }
