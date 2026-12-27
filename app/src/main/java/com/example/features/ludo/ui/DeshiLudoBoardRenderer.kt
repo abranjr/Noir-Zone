@@ -22,23 +22,23 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal object DeshiBoardPalette {
-    val BambooLight = Color(0xFFD5A96C)
-    val BambooMid = Color(0xFFAE7E46)
-    val BambooDark = Color(0xFF7A5328)
-    val BambooGoldLight = Color(0xFFF6D984)
-    val BambooGoldMid = Color(0xFFD4A23E)
-    val BambooGoldDark = Color(0xFF91671D)
+    val BambooLight = Color(0xFFB7DEC9)
+    val BambooMid = Color(0xFF83C7AA)
+    val BambooDark = Color(0xFF2D7D60)
+    val BambooGoldLight = Color(0xFFF5DE93)
+    val BambooGoldMid = Color(0xFFDEB149)
+    val BambooGoldDark = Color(0xFF9A711D)
 
-    val PaperBase = Color(0xFFFFFCF5)
-    val PaperWarm = Color(0xFFFFF3DD)
-    val TileFill = Color(0xFFFFFAF0)
-    val TileBorder = Color(0xFFDCC9AE)
-    val InkWarm = Color(0xFF2B2118)
+    val PaperBase = Color(0xFFFFFFFF)
+    val PaperWarm = Color(0xFFFFFDF7)
+    val TileFill = Color(0xFFF9FCFA)
+    val TileBorder = Color(0xFFD2E0D9)
+    val InkWarm = Color(0xFF202B28)
 
-    val MarigoldBright = Color(0xFFFBBF24)
-    val MarigoldRich = Color(0xFFD97706)
-    val MarigoldSoft = Color(0xFFFFF0BF)
-    val TerracottaAlert = Color(0xFFD84315)
+    val MarigoldBright = Color(0xFFF0B429)
+    val MarigoldRich = Color(0xFFB07807)
+    val MarigoldSoft = Color(0xFFFFF6DC)
+    val TerracottaAlert = Color(0xFF16A879)
 
     data class DeshiTone(
         val light: Color,
@@ -49,35 +49,35 @@ internal object DeshiBoardPalette {
     )
 
     val Red = DeshiTone(
-        light = Color(0xFFF26D63),
-        primary = Color(0xFFD9382E),
-        dark = Color(0xFF9B2119),
-        courtyardSoft = Color(0xFFFFEAE7),
-        alpona = Color(0xFFF4B6AF),
+        light = Color(0xFFF07B75),
+        primary = Color(0xFFE0524C),
+        dark = Color(0xFFA82C26),
+        courtyardSoft = Color(0xFFFEF1F0),
+        alpona = Color(0xFFF6C2BE),
     )
 
     val Green = DeshiTone(
-        light = Color(0xFF4FBE7A),
-        primary = Color(0xFF1E8A4C),
-        dark = Color(0xFF125A31),
-        courtyardSoft = Color(0xFFE3F6EA),
-        alpona = Color(0xFFA2DDB7),
+        light = Color(0xFF53C99F),
+        primary = Color(0xFF16A879),
+        dark = Color(0xFF0E7554),
+        courtyardSoft = Color(0xFFEAF9F3),
+        alpona = Color(0xFFAAE8CE),
     )
 
     val Yellow = DeshiTone(
-        light = Color(0xFFF9C846),
-        primary = Color(0xFFE59D00),
-        dark = Color(0xFF9E6A00),
-        courtyardSoft = Color(0xFFFFF5D4),
-        alpona = Color(0xFFF4D378),
+        light = Color(0xFFF6CA5B),
+        primary = Color(0xFFE9A923),
+        dark = Color(0xFF9E6A05),
+        courtyardSoft = Color(0xFFFFF8E3),
+        alpona = Color(0xFFF4DC93),
     )
 
     val Blue = DeshiTone(
-        light = Color(0xFF5CA2EE),
-        primary = Color(0xFF1B6AC9),
-        dark = Color(0xFF104587),
-        courtyardSoft = Color(0xFFE4F0FD),
-        alpona = Color(0xFFA8CBF5),
+        light = Color(0xFF6BB2ED),
+        primary = Color(0xFF3488D1),
+        dark = Color(0xFF1B5B94),
+        courtyardSoft = Color(0xFFECF5FF),
+        alpona = Color(0xFFB3D7F7),
     )
 
     fun tone(color: LudoColor): DeshiTone = when (color) {
@@ -596,13 +596,13 @@ private fun DrawScope.drawDeshiCenterCourt(center: Offset, cell: Float) {
         }
     }
 
-    // Dark wood medallion with crisp gold Noir Zone lettering
+    // Sleek dark-slate medallion with crisp mint-gold Noir Zone lettering
     val discR = cell * 0.68f
-    drawCircle(color = DeshiBoardPalette.InkWarm.copy(alpha = 0.28f), radius = discR + 2f, center = Offset(center.x, center.y + 2f))
-    drawCircle(color = Color(0xFF4E311D), radius = discR, center = center)
+    drawCircle(color = DeshiBoardPalette.InkWarm.copy(alpha = 0.20f), radius = discR + 2f, center = Offset(center.x, center.y + 2f))
+    drawCircle(color = Color(0xFF202B28), radius = discR, center = center)
     drawCircle(
         brush = Brush.linearGradient(
-            colors = listOf(DeshiBoardPalette.MarigoldBright, DeshiBoardPalette.MarigoldRich),
+            colors = listOf(Color(0xFF8DE5C0), Color(0xFF16A879)),
             start = Offset(center.x - discR, center.y - discR),
             end = Offset(center.x + discR, center.y + discR),
         ),
@@ -618,10 +618,10 @@ private fun DrawScope.drawDeshiCenterCourt(center: Offset, cell: Float) {
         textSize = textSizePx
         textAlign = Paint.Align.CENTER
         letterSpacing = 0.05f
-        color = android.graphics.Color.rgb(255, 240, 191)
+        color = android.graphics.Color.rgb(255, 255, 255)
     }
     nc.drawText("NOIR", center.x, center.y - textSizePx * 0.14f, paint)
-    paint.color = android.graphics.Color.rgb(251, 191, 36)
+    paint.color = android.graphics.Color.rgb(141, 229, 192)
     nc.drawText("ZONE", center.x, center.y + textSizePx * 0.88f, paint)
 }
 

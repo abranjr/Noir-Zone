@@ -142,4 +142,25 @@ class HubRepositoryTest {
         settingsRepo.resetAllProgress()
         assertEquals(LudoBoardTheme.ROYAL_OBSIDIAN, settingsRepo.settings.first().ludoBoardTheme)
     }
+
+    @Test
+    fun carromAndSnakesStatsTrackSeparatelyAndAccurately() = runBlocking {
+        val storage = FakeStorageRepository()
+        val wallet = LocalWalletRepository(storage)
+        val hub = HubRepository(storage, wallet)
+
+        hub.recordGameResult("CARROM", won = true, scoreValue = 50, summaryBn = "ক্যারম জয়", summaryEn = "Carrom win")
+        hub.recordGameResult("CARROM", won = false, scoreValue = 10, summaryBn = "ক্যারম শেষ", summaryEn = "Carrom played")
+        hub.recordGameResult("SNAKES", won = true, scoreValue = 100, summaryBn = "সাপ-মই জয়", summaryEn = "Snakes win")
+
+        val snap = hub.snapshot.first()
+        assertEquals(3, snap.totalGamesPlayed)
+        assertEquals(2, snap.totalWins)
+        assertEquals(1, snap.totalLosses)
+        assertEquals(2, snap.carromMatches)
+        assertEquals(1, snap.carromWins)
+        assertEquals(1, snap.snakesMatches)
+        assertEquals(1, snap.snakesWins)
+    }
 }
+

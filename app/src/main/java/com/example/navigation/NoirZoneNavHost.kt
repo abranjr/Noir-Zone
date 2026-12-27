@@ -16,6 +16,7 @@ import com.example.core.multiplayer.MultiplayerGameType
 import com.example.core.theme.SeasonalThemeResolver
 import com.example.features.carrom.ui.CarromScreen
 import com.example.features.carrom.ui.CarromViewModel
+import com.example.features.games.GamesScreen
 import com.example.features.home.HomeScreen
 import com.example.features.home.HomeViewModel
 import com.example.features.hub.EventsAndRanksScreen
@@ -37,6 +38,7 @@ import com.example.features.settings.SettingsScreen
 import com.example.features.settings.SettingsViewModel
 import com.example.features.snakes.ui.SnakesScreen
 import com.example.features.snakes.ui.SnakesViewModel
+import com.example.features.splash.SplashScreen
 import com.example.features.word.ui.WordPuzzleScreen
 import com.example.features.word.ui.WordPuzzleViewModel
 import com.example.features.word.ui.WordVsScreen
@@ -45,9 +47,12 @@ import com.example.shared.model.AppSettings
 import com.example.shared.model.GameConstants
 import com.example.shared.model.PlayerStatsSnapshot
 import com.example.shared.ui.LocalSeasonalTheme
+import com.example.shared.ui.NoirZoneTab
 
 object NoirZoneRoutes {
+    const val SPLASH = "splash"
     const val HOME = "home"
+    const val GAMES = "games"
     const val LUDO_SETUP = "ludo_setup"
     const val LUDO_GAME = "ludo_game"
     const val CARROM = "carrom"
@@ -83,6 +88,20 @@ fun NoirZoneNavHost(container: AppContainer) {
         )
     }
 
+    val homeFactory = remember(container) {
+        simpleFactory {
+            HomeViewModel(
+                walletRepository = container.walletRepository,
+                ludoRepository = container.ludoRepository,
+                wordRepository = container.wordRepository,
+                settingsRepository = container.settingsRepository,
+            )
+        }
+    }
+    val homeViewModel: HomeViewModel = viewModel(factory = homeFactory)
+    val hasSavedLudo by homeViewModel.hasSavedLudo.collectAsStateWithLifecycle()
+    val wordCompleted by homeViewModel.wordCompletedCount.collectAsStateWithLifecycle()
+
     val ludoFactory = remember(container) {
         simpleFactory {
             LudoViewModel(
@@ -108,6 +127,23 @@ fun NoirZoneNavHost(container: AppContainer) {
     }
     val hubViewModel: HubViewModel = viewModel(factory = hubFactory)
 
+    val navigateToTab: (NoirZoneTab) -> Unit = { tab ->
+        val route = when (tab) {
+            NoirZoneTab.HOME -> NoirZoneRoutes.HOME
+            NoirZoneTab.GAMES -> NoirZoneRoutes.GAMES
+            NoirZoneTab.STATS -> {
+                hubViewModel.refresh()
+                NoirZoneRoutes.PROFILE
+            }
+            NoirZoneTab.SETTINGS -> NoirZoneRoutes.SETTINGS
+        }
+        navController.navigate(route) {
+            popUpTo(NoirZoneRoutes.HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     val navigateToMpGame: (MultiplayerGameType) -> Unit = { gameType ->
         when (gameType) {
             MultiplayerGameType.LUDO -> navController.navigate(NoirZoneRoutes.LUDO_SETUP)
@@ -121,21 +157,23 @@ fun NoirZoneNavHost(container: AppContainer) {
     CompositionLocalProvider(LocalSeasonalTheme provides resolvedSeasonal) {
         NavHost(
             navController = navController,
-            startDestination = NoirZoneRoutes.HOME,
+            startDestination = NoirZoneRoutes.SPLASH,
         ) {
-            composable(NoirZoneRoutes.HOME) {
-                val vm: HomeViewModel = viewModel(
-                    factory = simpleFactory {
-                        HomeViewModel(
-                            walletRepository = container.walletRepository,
-                            ludoRepository = container.ludoRepository,
-                            wordRepository = container.wordRepository,
-                            settingsRepository = container.settingsRepository,
-                        )
+            composable(NoirZoneRoutes.SPLASH) {
+                SplashScreen(
+                    animationsEnabled = appSettings.animationsEnabled,
+                    onFinished = {
+                        navController.navigate(NoirZoneRoutes.HOME) {
+                            popUpTo(NoirZoneRoutes.SPLASH) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     },
                 )
+            }
+
+            composable(NoirZoneRoutes.HOME) {
                 HomeScreen(
-                    viewModel = vm,
+                    viewModel = homeViewModel,
                     onOpenLudo = { navController.navigate(NoirZoneRoutes.LUDO_SETUP) },
                     onResumeLudo = {
                         ludoViewModel.resumeSavedGame {
@@ -151,13 +189,38 @@ fun NoirZoneNavHost(container: AppContainer) {
                     onOpenDailyWord = { navController.navigate(NoirZoneRoutes.WORD_DAILY) },
                     onOpenCreateRoom = { navController.navigate(NoirZoneRoutes.MULTIPLAYER_CREATE) },
                     onOpenJoinRoom = { navController.navigate(NoirZoneRoutes.MULTIPLAYER_JOIN) },
-                    onOpenSettings = { navController.navigate(NoirZoneRoutes.SETTINGS) },
+                    onOpenSettings = { navigateToTab(NoirZoneTab.SETTINGS) },
                     onOpenStore = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.STORE) },
                     onOpenRewards = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.REWARDS) },
                     onOpenSpin = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.SPIN) },
                     onOpenEvents = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.EVENTS) },
                     onOpenLeaderboard = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.LEADERBOARD) },
-                    onOpenProfile = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.PROFILE) },
+                    onOpenProfile = { navigateToTab(NoirZoneTab.STATS) },
+                    onSelectTab = navigateToTab,
+                )
+            }
+
+            composable(NoirZoneRoutes.GAMES) {
+                GamesScreen(
+                    coins = coins,
+                    hasSavedLudo = hasSavedLudo,
+                    wordCompleted = wordCompleted,
+                    onOpenLudo = { navController.navigate(NoirZoneRoutes.LUDO_SETUP) },
+                    onResumeLudo = {
+                        ludoViewModel.resumeSavedGame {
+                            navController.navigate(NoirZoneRoutes.LUDO_GAME)
+                        }
+                    },
+                    onOpenQuiz = { navController.navigate(NoirZoneRoutes.QUIZ) },
+                    onOpenQuizVs = { navController.navigate(NoirZoneRoutes.QUIZ_VS) },
+                    onOpenWord = { navController.navigate(NoirZoneRoutes.WORD) },
+                    onOpenWordVs = { navController.navigate(NoirZoneRoutes.WORD_VS) },
+                    onOpenDailyWord = { navController.navigate(NoirZoneRoutes.WORD_DAILY) },
+                    onOpenCarrom = { navController.navigate(NoirZoneRoutes.CARROM) },
+                    onOpenSnakes = { navController.navigate(NoirZoneRoutes.SNAKES) },
+                    onOpenCreateRoom = { navController.navigate(NoirZoneRoutes.MULTIPLAYER_CREATE) },
+                    onOpenJoinRoom = { navController.navigate(NoirZoneRoutes.MULTIPLAYER_JOIN) },
+                    onSelectTab = navigateToTab,
                 )
             }
 
@@ -345,6 +408,7 @@ fun NoirZoneNavHost(container: AppContainer) {
                     viewModel = vm,
                     onBack = { navController.popBackStack() },
                     onOpenTransactions = { hubViewModel.refresh(); navController.navigate(NoirZoneRoutes.TRANSACTIONS) },
+                    onSelectTab = navigateToTab,
                 )
             }
 
@@ -353,7 +417,13 @@ fun NoirZoneNavHost(container: AppContainer) {
             composable(NoirZoneRoutes.SPIN) { LuckySpinScreen(viewModel = hubViewModel, onBack = { navController.popBackStack() }) }
             composable(NoirZoneRoutes.EVENTS) { EventsAndRanksScreen(viewModel = hubViewModel, startOnRanks = false, onBack = { navController.popBackStack() }) }
             composable(NoirZoneRoutes.LEADERBOARD) { EventsAndRanksScreen(viewModel = hubViewModel, startOnRanks = true, onBack = { navController.popBackStack() }) }
-            composable(NoirZoneRoutes.PROFILE) { ProfileScreen(viewModel = hubViewModel, onBack = { navController.popBackStack() }) }
+            composable(NoirZoneRoutes.PROFILE) {
+                ProfileScreen(
+                    viewModel = hubViewModel,
+                    onBack = { navController.popBackStack() },
+                    onSelectTab = navigateToTab,
+                )
+            }
             composable(NoirZoneRoutes.TRANSACTIONS) { TransactionsScreen(viewModel = hubViewModel, onBack = { navController.popBackStack() }) }
         }
     }

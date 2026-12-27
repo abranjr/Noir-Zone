@@ -6,22 +6,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,16 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.core.i18n.AppLanguage
@@ -51,20 +59,21 @@ import com.example.core.i18n.LocalAppLanguage
 import com.example.core.theme.ResolvedSeasonalTheme
 import com.example.core.theme.SeasonalThemeResolver
 import com.example.core.util.BanglaUtils
-import com.example.ui.theme.AltaTerracotta
-import com.example.ui.theme.CourtyardBorder
-import com.example.ui.theme.CourtyardCard
-import com.example.ui.theme.CourtyardCream
-import com.example.ui.theme.CourtyardInk
-import com.example.ui.theme.CourtyardWarm
-import com.example.ui.theme.DarkWoodBrown
+import com.example.ui.theme.CardWhite
+import com.example.ui.theme.EmeraldDark
+import com.example.ui.theme.EmeraldGreen
+import com.example.ui.theme.IvoryBg
+import com.example.ui.theme.LightBorder
 import com.example.ui.theme.MarigoldDeep
 import com.example.ui.theme.MarigoldGold
 import com.example.ui.theme.MarigoldLight
-import com.example.ui.theme.ShitalPatiDark
-import com.example.ui.theme.TerracottaRed
-import kotlin.math.cos
-import kotlin.math.sin
+import com.example.ui.theme.MintGreen
+import com.example.ui.theme.MintSoft
+import com.example.ui.theme.SkyBlue
+import com.example.ui.theme.SoftLavender
+import com.example.ui.theme.SoftWhite
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondaryReadable
 
 val LocalSeasonalTheme = staticCompositionLocalOf<ResolvedSeasonalTheme> {
     SeasonalThemeResolver.resolve(autoEnabled = false, selected = com.example.core.theme.SeasonalThemeId.CLASSIC)
@@ -74,8 +83,8 @@ fun formatCount(lang: AppLanguage, value: Int): String =
     if (lang == AppLanguage.BANGLA) BanglaUtils.toBanglaDigits(value) else value.toString()
 
 /**
- * Warm sunlit village courtyard background with subtle Shital Pati weave,
- * Alpona corner flourishes, and non-intrusive seasonal tinting.
+ * Clean, airy Soft White -> Ivory light canvas with whisper-soft Mint, Sky, and Lavender ambient washes.
+ * Lightweight on low-end devices (pure minimal primitives, no blurs or heavy textures).
  */
 @Composable
 fun DeshiCourtyardBackground(
@@ -88,51 +97,28 @@ fun DeshiCourtyardBackground(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(CourtyardCream, CourtyardWarm, CourtyardCream),
+                    colors = listOf(SoftWhite, IvoryBg, SoftWhite),
                 ),
             )
             .drawBehind {
-                // Non-intrusive seasonal courtyard wash
-                drawRect(color = seasonal.washColor)
-
-                // Subtle Shital Pati diagonal reed weave (lightweight, high-contrast safe)
-                val step = 46f
-                val weaveColor = ShitalPatiDark.copy(alpha = 0.16f)
-                var x = -size.height
-                while (x < size.width + size.height) {
-                    drawLine(weaveColor, Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 1f)
-                    x += step
+                if (seasonal.washColor != Color.Transparent) {
+                    drawRect(color = seasonal.washColor)
                 }
-
-                val accentColor = seasonal.secondaryAccent.copy(alpha = 0.08f)
-                val ringColor = seasonal.primaryAccent.copy(alpha = 0.06f)
-
-                // Soft sunlit top-right alpona mandala motif
-                val topCenter = Offset(size.width * 0.94f, size.height * 0.06f)
-                drawCircle(color = accentColor, radius = size.width * 0.40f, center = topCenter)
+                // Subtle pastel ambient circles for modern airy depth
                 drawCircle(
-                    color = ringColor,
-                    radius = size.width * 0.28f,
-                    center = topCenter,
-                    style = Stroke(width = 2.5f),
+                    color = MintGreen.copy(alpha = 0.14f),
+                    radius = size.width * 0.44f,
+                    center = Offset(size.width * 0.92f, size.height * 0.04f),
                 )
-                for (i in 0 until 12) {
-                    val angle = Math.toRadians((i * 30).toDouble())
-                    val petal = Offset(
-                        topCenter.x + (cos(angle) * size.width * 0.22f).toFloat(),
-                        topCenter.y + (sin(angle) * size.width * 0.22f).toFloat(),
-                    )
-                    drawCircle(color = ringColor, radius = 12f, center = petal)
-                }
-
-                // Soft bottom-left courtyard alpona glow
-                val bottomCenter = Offset(size.width * 0.06f, size.height * 0.94f)
-                drawCircle(color = accentColor, radius = size.width * 0.34f, center = bottomCenter)
                 drawCircle(
-                    color = ringColor,
-                    radius = size.width * 0.21f,
-                    center = bottomCenter,
-                    style = Stroke(width = 2.2f),
+                    color = SkyBlue.copy(alpha = 0.11f),
+                    radius = size.width * 0.36f,
+                    center = Offset(size.width * 0.05f, size.height * 0.32f),
+                )
+                drawCircle(
+                    color = SoftLavender.copy(alpha = 0.10f),
+                    radius = size.width * 0.38f,
+                    center = Offset(size.width * 0.95f, size.height * 0.88f),
                 )
             },
         content = content,
@@ -140,39 +126,32 @@ fun DeshiCourtyardBackground(
 }
 
 /**
- * Thin dashed Nakshi Kantha running-stitch horizontal divider.
+ * Crisp subtle hairline divider replacing heavy dashed borders for the modern light theme.
  */
 @Composable
 fun NakshiStitchDivider(
-    color: Color = TerracottaRed.copy(alpha = 0.55f),
+    color: Color = LightBorder,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .drawBehind {
-                drawLine(
-                    color = color,
-                    start = Offset(0f, size.height / 2f),
-                    end = Offset(size.width, size.height / 2f),
-                    strokeWidth = 3f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f),
-                )
-            },
+    HorizontalDivider(
+        modifier = modifier.fillMaxWidth(),
+        thickness = 1.dp,
+        color = color.copy(alpha = color.alpha.coerceAtMost(0.85f)),
     )
 }
 
 /**
- * Rounded Deshi card with an authentic thin dashed Nakshi Kantha inner running-stitch border.
+ * Clean modern white card with soft gray-green hairline border and gentle elevation.
+ * Keeps existing signature so all screens seamlessly inherit the Premium Light style.
  */
 @Composable
 fun StitchedDeshiCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = CourtyardCard,
-    borderColor: Color = DarkWoodBrown.copy(alpha = 0.35f),
-    stitchColor: Color = TerracottaRed.copy(alpha = 0.55f),
-    cornerRadius: Dp = 24.dp,
-    elevationDp: Int = 4,
+    containerColor: Color = CardWhite,
+    borderColor: Color = LightBorder,
+    stitchColor: Color = Color.Transparent,
+    cornerRadius: Dp = 20.dp,
+    elevationDp: Int = 2,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -183,70 +162,38 @@ fun StitchedDeshiCard(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.5.dp, borderColor),
-        shadowElevation = elevationDp.dp,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = elevationDp.coerceAtMost(4).dp,
     ) {
-        Box(
-            modifier = Modifier.drawWithContent {
-                drawContent()
-                val inset = 5.dp.toPx()
-                val cr = (cornerRadius - 4.dp).coerceAtLeast(6.dp).toPx()
-                drawRoundRect(
-                    color = stitchColor,
-                    topLeft = Offset(inset, inset),
-                    size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
-                    cornerRadius = CornerRadius(cr, cr),
-                    style = Stroke(
-                        width = 1.4.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
-                    ),
-                )
-            },
-            content = content,
-        )
+        Box(content = content)
     }
 }
 
 /**
- * Rounded stitched button matching the approved Deshi village courtyard visual language.
+ * Clean modern pill action button with crisp spacing and guaranteed 48dp touch target.
  */
 @Composable
 fun StitchedActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = TerracottaRed,
+    containerColor: Color = EmeraldGreen,
     contentColor: Color = Color.White,
-    stitchColor: Color = Color.White.copy(alpha = 0.55f),
+    stitchColor: Color = Color.Transparent,
     enabled: Boolean = true,
     icon: (@Composable () -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(16.dp)
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = shape,
-        color = if (enabled) containerColor else CourtyardBorder,
-        shadowElevation = if (enabled) 3.dp else 0.dp,
+        color = if (enabled) containerColor else LightBorder,
+        shadowElevation = if (enabled) 2.dp else 0.dp,
         modifier = modifier.heightIn(min = 48.dp),
     ) {
         Row(
-            modifier = Modifier
-                .drawWithContent {
-                    drawContent()
-                    val inset = 4.dp.toPx()
-                    drawRoundRect(
-                        color = if (enabled) stitchColor else CourtyardInk.copy(alpha = 0.16f),
-                        topLeft = Offset(inset, inset),
-                        size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                        style = Stroke(
-                            width = 1.2.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
-                        ),
-                    )
-                }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -257,8 +204,10 @@ fun StitchedActionButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) contentColor else CourtyardInk.copy(alpha = 0.48f),
+                color = if (enabled) contentColor else TextPrimary.copy(alpha = 0.45f),
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -274,11 +223,11 @@ fun CoinPill(
         modifier = modifier.testTag("coin_balance_pill"),
         shape = RoundedCornerShape(50),
         color = MarigoldLight,
-        border = BorderStroke(1.5.dp, MarigoldGold.copy(alpha = 0.65f)),
-        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, MarigoldGold.copy(alpha = 0.45f)),
+        shadowElevation = 1.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -286,13 +235,13 @@ fun CoinPill(
                 imageVector = Icons.Rounded.MonetizationOn,
                 contentDescription = AppStrings.coinsLabel(lang),
                 tint = MarigoldDeep,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = formatCount(lang, coins),
                 style = MaterialTheme.typography.labelLarge,
-                color = CourtyardInk,
+                color = TextPrimary,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -316,9 +265,9 @@ fun BanglaHeaderBar(
     ) {
         Surface(
             shape = CircleShape,
-            color = CourtyardCard,
-            border = BorderStroke(1.dp, CourtyardBorder),
-            shadowElevation = 2.dp,
+            color = CardWhite,
+            border = BorderStroke(1.dp, LightBorder),
+            shadowElevation = 1.dp,
         ) {
             IconButton(
                 onClick = onBack,
@@ -327,7 +276,7 @@ fun BanglaHeaderBar(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = AppStrings.back(lang),
-                    tint = CourtyardInk,
+                    tint = TextPrimary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -336,7 +285,9 @@ fun BanglaHeaderBar(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            color = CourtyardInk,
+            color = TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (trailing != null) {
@@ -350,21 +301,21 @@ fun BanglaHeaderBar(
 @Composable
 fun RoundedDeshiCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = CourtyardCard,
-    borderColor: Color = CourtyardBorder,
-    elevationDp: Int = 4,
+    containerColor: Color = CardWhite,
+    borderColor: Color = LightBorder,
+    elevationDp: Int = 2,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     Surface(
         modifier = modifier
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.5.dp, borderColor),
-        shadowElevation = elevationDp.dp,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = elevationDp.coerceAtMost(4).dp,
     ) {
         Box(content = content)
     }
@@ -375,25 +326,25 @@ fun TactileActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = AltaTerracotta,
-    contentColor: Color = CourtyardCard,
+    containerColor: Color = EmeraldGreen,
+    contentColor: Color = CardWhite,
     enabled: Boolean = true,
     icon: (@Composable () -> Unit)? = null,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 52.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.heightIn(min = 50.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = CourtyardBorder,
-            disabledContentColor = CourtyardInk.copy(alpha = 0.45f),
+            disabledContainerColor = LightBorder,
+            disabledContentColor = TextPrimary.copy(alpha = 0.45f),
         ),
         elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 4.dp,
-            pressedElevation = 1.dp,
+            defaultElevation = 2.dp,
+            pressedElevation = 0.dp,
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) {
@@ -428,5 +379,109 @@ fun DeshiBadge(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
+    }
+}
+
+enum class NoirZoneTab {
+    HOME,
+    GAMES,
+    STATS,
+    SETTINGS,
+}
+
+/**
+ * Shared 4-tab Premium Light Bottom Navigation Bar for Home, Games, Statistics, and Settings.
+ */
+@Composable
+fun NoirZoneBottomBar(
+    selectedTab: NoirZoneTab,
+    onSelectTab: (NoirZoneTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val lang = LocalAppLanguage.current
+    Surface(
+        color = CardWhite,
+        shadowElevation = 4.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+            HorizontalDivider(thickness = 1.dp, color = LightBorder)
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LightBottomNavItem(
+                    label = AppStrings.pick(lang, "হোম", "Home"),
+                    icon = Icons.Rounded.Home,
+                    selected = selectedTab == NoirZoneTab.HOME,
+                    onClick = { onSelectTab(NoirZoneTab.HOME) },
+                    modifier = Modifier.weight(1f).testTag("nav_home"),
+                )
+                LightBottomNavItem(
+                    label = AppStrings.pick(lang, "গেমস", "Games"),
+                    icon = Icons.Rounded.SportsEsports,
+                    selected = selectedTab == NoirZoneTab.GAMES,
+                    onClick = { onSelectTab(NoirZoneTab.GAMES) },
+                    modifier = Modifier.weight(1f).testTag("nav_games"),
+                )
+                LightBottomNavItem(
+                    label = AppStrings.pick(lang, "পরিসংখ্যান", "Stats"),
+                    icon = Icons.Rounded.BarChart,
+                    selected = selectedTab == NoirZoneTab.STATS,
+                    onClick = { onSelectTab(NoirZoneTab.STATS) },
+                    modifier = Modifier.weight(1f).testTag("nav_stats"),
+                )
+                LightBottomNavItem(
+                    label = AppStrings.settings(lang),
+                    icon = Icons.Rounded.Settings,
+                    selected = selectedTab == NoirZoneTab.SETTINGS,
+                    onClick = { onSelectTab(NoirZoneTab.SETTINGS) },
+                    modifier = Modifier.weight(1f).testTag("nav_settings"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LightBottomNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) MintSoft else Color.Transparent,
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 50.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) EmeraldDark else TextSecondaryReadable,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) EmeraldDark else TextSecondaryReadable,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

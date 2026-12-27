@@ -100,10 +100,10 @@ fun CarromBoardCanvas(
         val ox = frame
         val oy = frame
 
-        // 1. Handcrafted Dark Wood Brown outer frame with warm beveled highlight
+        // 1. Refined polished walnut wooden outer frame
         drawRoundRect(
             brush = Brush.linearGradient(
-                colors = listOf(DarkWoodLight, DarkWoodBrown, Color(0xFF311E11)),
+                colors = listOf(Color(0xFF9E7044), Color(0xFF734D2A), Color(0xFF4D3118)),
                 start = Offset.Zero,
                 end = Offset(w, w),
             ),
@@ -112,17 +112,17 @@ fun CarromBoardCanvas(
             cornerRadius = CornerRadius(w * 0.052f, w * 0.052f),
         )
         drawRoundRect(
-            color = MarigoldYellow.copy(alpha = 0.26f),
+            color = Color(0xFFF5DE93).copy(alpha = 0.35f),
             topLeft = Offset(frame * 0.25f, frame * 0.25f),
             size = Size(w - frame * 0.5f, w - frame * 0.5f),
             cornerRadius = CornerRadius(w * 0.042f, w * 0.042f),
-            style = Stroke(width = 2.2f),
+            style = Stroke(width = 2.0f),
         )
 
-        // 2. Smooth polished plywood playing surface
+        // 2. Smooth bright ivory-maple playing surface
         drawRoundRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFFBF0), Color(0xFFF3E2C1), Color(0xFFE7CFA4)),
+                colors = listOf(Color(0xFFFFFDF8), Color(0xFFF7EBD2), Color(0xFFECD8B3)),
                 center = Offset(w * 0.5f, w * 0.5f),
                 radius = playSide * 0.72f,
             ),

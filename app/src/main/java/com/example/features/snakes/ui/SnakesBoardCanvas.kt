@@ -78,9 +78,9 @@ fun SnakesBoardCanvas(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = cell * 0.28f
             textAlign = Paint.Align.LEFT
-            color = android.graphics.Color.rgb(78, 49, 29)
+            color = android.graphics.Color.rgb(32, 43, 40)
         }
-        val cellColors = listOf(RicePaperCream, MarigoldLight.copy(alpha = 0.72f), PaddyGreenLight.copy(alpha = 0.65f))
+        val cellColors = listOf(Color(0xFFFFFFFF), Color(0xFFF2F8F5), Color(0xFFEAF4FF))
         for (num in 1..100) {
             val (r, c) = SnakesBoardLayout.cellToRowCol(num)
             val x = pad + c * cell
@@ -178,8 +178,8 @@ private fun DrawScope.drawFolkSnake(head: Offset, tail: Offset, cell: Float, see
         cubicTo(c1.x, c1.y, c2.x, c2.y, tail.x, tail.y)
     }
     val bodyW = (cell * 0.22f).coerceAtLeast(6f)
-    val bodyColor = if (seed % 2 == 0) TerracottaRed else PaddyGreen
-    val stripeColor = if (seed % 2 == 0) MarigoldYellow else Color(0xFFB6E6C6)
+    val bodyColor = if (seed % 2 == 0) Color(0xFFE0524C) else Color(0xFF6B53C4)
+    val stripeColor = if (seed % 2 == 0) Color(0xFFFFD166) else Color(0xFFC9B9FF)
 
     drawPath(path, DarkWoodBrown.copy(alpha = 0.25f), style = Stroke(bodyW + 2f, cap = StrokeCap.Round))
     drawPath(path, bodyColor, style = Stroke(bodyW, cap = StrokeCap.Round))

@@ -131,6 +131,10 @@ class HubRepository(
             quizAnswered = statsObj.optInt("quizAnswered", 0),
             quizCorrect = quizCorrect,
             wordSolved = wordSolved,
+            carromMatches = statsObj.optInt("carromMatches", 0),
+            carromWins = statsObj.optInt("carromWins", 0),
+            snakesMatches = statsObj.optInt("snakesMatches", 0),
+            snakesWins = statsObj.optInt("snakesWins", 0),
             freeQuizHints = freeQuiz,
             freeWordHints = freeWord,
             dailyLogin = DailyLoginState(
@@ -393,6 +397,14 @@ class HubRepository(
             }
             "WORD" -> {
                 statsObj.put("wordSolved", statsObj.optInt("wordSolved", 0) + wordSolvedDelta)
+            }
+            "CARROM" -> {
+                statsObj.put("carromMatches", statsObj.optInt("carromMatches", 0) + 1)
+                if (won) statsObj.put("carromWins", statsObj.optInt("carromWins", 0) + 1)
+            }
+            "SNAKES" -> {
+                statsObj.put("snakesMatches", statsObj.optInt("snakesMatches", 0) + 1)
+                if (won) statsObj.put("snakesWins", statsObj.optInt("snakesWins", 0) + 1)
             }
         }
         storage.putString(GameConstants.KEY_STATS_JSON, statsObj.toString())

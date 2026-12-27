@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.MusicNote
@@ -64,12 +65,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalAppLanguage
 import com.example.core.theme.SeasonalThemeId
 import com.example.shared.ui.BanglaHeaderBar
 import com.example.shared.ui.DeshiCourtyardBackground
+import com.example.shared.ui.NoirZoneBottomBar
+import com.example.shared.ui.NoirZoneTab
 import com.example.shared.ui.RoundedDeshiCard
 import com.example.shared.ui.TactileActionButton
 import com.example.shared.ui.formatCount
@@ -94,6 +98,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenTransactions: () -> Unit,
+    onSelectTab: ((NoirZoneTab) -> Unit)? = null,
 ) {
     BackHandler { onBack() }
     val lang = LocalAppLanguage.current
@@ -107,11 +112,12 @@ fun SettingsScreen(
 
     var showConfirmReset by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showRulesDialog by remember { mutableStateOf(false) }
     var backupText by remember { mutableStateOf("") }
 
     DeshiCourtyardBackground {
         Column(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BanglaHeaderBar(title = AppStrings.settings(lang), coins = coins, onBack = onBack)
@@ -339,6 +345,19 @@ fun SettingsScreen(
                     }
                 }
 
+                RoundedDeshiCard(elevationDp = 1, onClick = { showRulesDialog = true }) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = JamunaTealLight, modifier = Modifier.size(44.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Info, contentDescription = null, tint = JamunaTeal) }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(AppStrings.pick(lang, "খেলার নিয়ম ও সহায়তা", "Game Rules & Help"), style = MaterialTheme.typography.titleSmall, color = CourtyardInk, fontWeight = FontWeight.Bold)
+                            Text(AppStrings.pick(lang, "লুডু, কুইজ, শব্দ ধাঁধা, ক্যারম ও সাপ-মই", "Ludo, Quiz, Word, Carrom & Snakes"), style = MaterialTheme.typography.bodySmall, color = CourtyardInkSoft)
+                        }
+                    }
+                }
+
                 RoundedDeshiCard(elevationDp = 1) {
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(14.dp), color = PaddyGreenLight, modifier = Modifier.size(44.dp)) {
@@ -346,13 +365,51 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(AppStrings.pick(lang, "Noir Zone (সংস্করণ ২.০)", "Noir Zone (v2.0)"), style = MaterialTheme.typography.titleSmall, color = CourtyardInk)
+                            Text(
+                                text = AppStrings.pick(
+                                    lang,
+                                    "NOIR ZONE (সংস্করণ ${BuildConfig.VERSION_NAME})",
+                                    "NOIR ZONE (v${BuildConfig.VERSION_NAME})",
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = CourtyardInk,
+                                fontWeight = FontWeight.Bold,
+                            )
                             Text(AppStrings.offlineBadge(lang), style = MaterialTheme.typography.bodySmall, color = CourtyardInkSoft)
                         }
                     }
                 }
             }
+
+            if (onSelectTab != null) {
+                NoirZoneBottomBar(
+                    selectedTab = NoirZoneTab.SETTINGS,
+                    onSelectTab = onSelectTab,
+                )
+            }
         }
+    }
+
+    if (showRulesDialog) {
+        AlertDialog(
+            onDismissRequest = { showRulesDialog = false },
+            containerColor = CourtyardCard,
+            title = { Text(AppStrings.pick(lang, "খেলার নিয়মাবলি", "Game Rules & Info"), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(AppStrings.pick(lang, "• লুডু: ৬ পড়লে এবং বেসে গুটি থাকলে বের করা বাধ্যতামূলক। তারা ও শুরুর ঘর নিরাপদ।", "• Ludo: Rolling 6 makes leaving base compulsory. Star and start squares are safe."), style = MaterialTheme.typography.bodySmall, color = CourtyardInk)
+                    Text(AppStrings.pick(lang, "• কুইজ: সঠিক উত্তরে কয়েন জিতুন এবং ৫০:৫০ হিন্ট ব্যবহার করুন।", "• Quiz: Earn coins for right answers and use 50:50 hints when stuck."), style = MaterialTheme.typography.bodySmall, color = CourtyardInk)
+                    Text(AppStrings.pick(lang, "• শব্দ ধাঁধা: অক্ষর মিলিয়ে বাংলা শব্দ তৈরি করুন; প্রতিদিন নতুন চ্যালেঞ্জ।", "• Word Puzzle: Form Bangla words from clues; fresh daily challenge included."), style = MaterialTheme.typography.bodySmall, color = CourtyardInk)
+                    Text(AppStrings.pick(lang, "• ক্যারম: স্ট্রাইকার টেনে শক্তি ঠিক করে ছাড়ুন। লাল কুইন কভার করলে বোনাস।", "• Carrom: Drag and release striker to aim; cover the Queen for bonus points."), style = MaterialTheme.typography.bodySmall, color = CourtyardInk)
+                    Text(AppStrings.pick(lang, "• সাপ-মই: মইয়ে উঠুন, সাপ এড়িয়ে প্রথম ১০০ ঘরে পৌঁছান।", "• Snakes & Ladders: Climb ladders, avoid snakes, and reach 100 first."), style = MaterialTheme.typography.bodySmall, color = CourtyardInk)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRulesDialog = false }) {
+                    Text(AppStrings.close(lang), color = PaddyGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
     }
 
     if (showBackupDialog) {

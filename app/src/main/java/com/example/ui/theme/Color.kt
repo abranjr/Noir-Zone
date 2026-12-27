@@ -2,64 +2,86 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Deshi Village Courtyard ("উঠোন") bright warm palette
-val CourtyardCream = Color(0xFFFFF8EC)
-val CourtyardWarm = Color(0xFFFDF0DA)
-val CourtyardCard = Color(0xFFFFFFFF)
-val CourtyardBorder = Color(0xFFEEDCC2)
-val CourtyardInk = Color(0xFF2B2118)
-val CourtyardInkSoft = Color(0xFF6B5846)
+// NOIR ZONE — Premium Light Palette (primary source of truth)
+val SoftWhite = Color(0xFFF8FAF9)
+val IvoryBg = Color(0xFFFFFDF7)
+val CardWhite = Color(0xFFFFFFFF)
+val LightBorder = Color(0xFFE2EAE6)
+val TextPrimary = Color(0xFF202B28)
+val TextSecondary = Color(0xFF7B8983)
+val TextSecondaryReadable = Color(0xFF5B6963)
 
-// Brand & Accent Colors
-val AltaTerracotta = Color(0xFFD84315)
-val AltaTerracottaLight = Color(0xFFFFE5DB)
-val PaddyGreen = Color(0xFF1B7E50)
-val PaddyGreenLight = Color(0xFFDDF5E9)
-val MarigoldGold = Color(0xFFF59E0B)
-val MarigoldDeep = Color(0xFFB45309)
-val MarigoldLight = Color(0xFFFFF2C6)
-val JamunaTeal = Color(0xFF0E7490)
-val JamunaTealLight = Color(0xFFDDF4F9)
+val MintGreen = Color(0xFF8DE5C0)
+val MintSoft = Color(0xFFE7F9F1)
+val EmeraldGreen = Color(0xFF16A879)
+val EmeraldDark = Color(0xFF0E7A57)
+val EmeraldSoft = Color(0xFFDCF5EC)
 
-// Ludo 4 Vibrant Player Colors
-val LudoRed = Color(0xFFD9382E)
-val LudoRedSoft = Color(0xFFFDE4E2)
-val LudoRedDark = Color(0xFF9F221A)
+val SkyBlue = Color(0xFF8CCFFF)
+val SkyBlueDeep = Color(0xFF1E74B3)
+val SkyBlueSoft = Color(0xFFE7F4FF)
 
-val LudoGreen = Color(0xFF1E8A4C)
-val LudoGreenSoft = Color(0xFFE0F5E8)
-val LudoGreenDark = Color(0xFF125A31)
+val SoftLavender = Color(0xFFC9B9FF)
+val LavenderDeep = Color(0xFF5B43B0)
+val LavenderSoft = Color(0xFFF2EEFF)
 
-val LudoYellow = Color(0xFFE69F00)
-val LudoYellowSoft = Color(0xFFFFF4D1)
-val LudoYellowDark = Color(0xFFA46F00)
+// Remapped Surface & Ink tokens (keeps all existing imports working seamlessly)
+val CourtyardCream = SoftWhite
+val CourtyardWarm = IvoryBg
+val CourtyardCard = CardWhite
+val CourtyardBorder = LightBorder
+val CourtyardInk = TextPrimary
+val CourtyardInkSoft = TextSecondaryReadable
 
-val LudoBlue = Color(0xFF1B6AC9)
-val LudoBlueSoft = Color(0xFFE0EDFC)
-val LudoBlueDark = Color(0xFF11478A)
+// Brand & Accent tokens (white text safe on primary/secondary/deep variants)
+val AltaTerracotta = EmeraldGreen
+val AltaTerracottaLight = MintSoft
+val PaddyGreen = EmeraldDark
+val PaddyGreenLight = EmeraldSoft
+val MarigoldGold = Color(0xFFE9A923)
+val MarigoldDeep = Color(0xFF9A6608)
+val MarigoldLight = Color(0xFFFFF6DE)
+val JamunaTeal = SkyBlueDeep
+val JamunaTealLight = SkyBlueSoft
+
+// Ludo 4 Balanced High-Contrast Player Colors
+val LudoRed = Color(0xFFE0524C)
+val LudoRedSoft = Color(0xFFFDECEB)
+val LudoRedDark = Color(0xFFA82C26)
+
+val LudoGreen = Color(0xFF16A879)
+val LudoGreenSoft = Color(0xFFE4F8F0)
+val LudoGreenDark = Color(0xFF0E7554)
+
+val LudoYellow = Color(0xFFE9A923)
+val LudoYellowSoft = Color(0xFFFFF7DF)
+val LudoYellowDark = Color(0xFF9E6A05)
+
+val LudoBlue = Color(0xFF3488D1)
+val LudoBlueSoft = Color(0xFFE6F3FF)
+val LudoBlueDark = Color(0xFF1B5B94)
 
 // Semantic Feedback Colors
-val CorrectGreen = Color(0xFF16A34A)
-val CorrectGreenSoft = Color(0xFFDCFCE7)
-val WrongRed = Color(0xFFDC2626)
-val WrongRedSoft = Color(0xFFFEE2E2)
-val StarGold = Color(0xFFFBBF24)
-val BoardPaper = Color(0xFFFFFCF5)
-val BoardGridLine = Color(0xFFD8C7AE)
+val CorrectGreen = Color(0xFF16A879)
+val CorrectGreenSoft = Color(0xFFDCF5EC)
+val WrongRed = Color(0xFFD94343)
+val WrongRedSoft = Color(0xFFFEEAEA)
+val StarGold = Color(0xFFF0B429)
+val BoardPaper = Color(0xFFFFFDF8)
+val BoardGridLine = Color(0xFFD6E2DC)
 
-// Core Deshi Village Courtyard Identity Tokens
-val RicePaperCream = Color(0xFFFFF8EC)
-val TerracottaRed = Color(0xFFC84B24)
-val TerracottaLight = Color(0xFFFCE3DA)
-val MarigoldYellow = Color(0xFFE89D16)
-val RiverBlue = Color(0xFF1A6E9E)
-val RiverBlueLight = Color(0xFFDDF0FA)
-val DarkWoodBrown = Color(0xFF4E311D)
-val DarkWoodLight = Color(0xFF7B5233)
-val ShitalPatiLight = Color(0xFFF5E9D0)
-val ShitalPatiDark = Color(0xFFE2CCA4)
-val BambooFrameLight = Color(0xFFD6AC6E)
-val BambooFrameMid = Color(0xFFAE7E46)
-val BambooFrameDark = Color(0xFF7A5328)
-val StitchCream = Color(0xFFFFF3DF)
-
+// Legacy Deshi token names mapped to calm airy light equivalents
+val RicePaperCream = SoftWhite
+val TerracottaRed = EmeraldGreen
+val TerracottaLight = MintSoft
+val MarigoldYellow = Color(0xFFF0B429)
+val RiverBlue = SkyBlueDeep
+val RiverBlueLight = SkyBlueSoft
+val DarkWoodBrown = TextPrimary
+val DarkWoodLight = Color(0xFF4B5B55)
+val ShitalPatiLight = Color(0xFFF1F6F3)
+val ShitalPatiDark = Color(0xFFD8E3DD)
+val BambooFrameLight = Color(0xFFCAE0D6)
+val BambooFrameMid = Color(0xFF9BB8AA)
+val BambooFrameDark = Color(0xFF5A7468)
+val StitchCream = Color(0xFFF5FAF7)

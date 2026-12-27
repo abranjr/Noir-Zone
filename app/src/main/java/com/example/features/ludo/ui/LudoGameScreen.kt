@@ -364,15 +364,15 @@ fun LudoGameScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     val boardFrameBg = if (boardTheme == LudoBoardTheme.DESHI_COURTYARD) {
-                        if (hasBambooBoard) Color(0xFFB38637) else Color(0xFF8C6234)
+                        if (hasBambooBoard) Color(0xFFDEB149) else Color(0xFF83C7AA)
                     } else {
                         Color(0xFF0B0B0D)
                     }
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = boardFrameBg,
-                        border = if (hasBambooBoard) BorderStroke(1.5.dp, Color(0xFFE7CA7B)) else null,
-                        shadowElevation = if (boardTheme == LudoBoardTheme.DESHI_COURTYARD) 6.dp else 10.dp,
+                        border = if (hasBambooBoard) BorderStroke(1.5.dp, Color(0xFFF5DE93)) else BorderStroke(1.dp, Color(0xFFD2E0D9)),
+                        shadowElevation = if (boardTheme == LudoBoardTheme.DESHI_COURTYARD) 4.dp else 10.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Box(modifier = Modifier.padding(2.dp)) {
@@ -686,9 +686,9 @@ private fun AnimatedDiceBox(
             .clickable(enabled = enabled, onClick = onClick)
             .testTag("ludo_dice_box"),
         shape = RoundedCornerShape(16.dp),
-        color = if (value == null) Color(0xFFF6EFE0) else Color(0xFFFFFCF3),
+        color = if (value == null) Color(0xFFF1F7F4) else Color(0xFFFFFFFF),
         border = BorderStroke(borderWidthDp.dp, accentColor.copy(alpha = if (value == null) 0.72f else 1f)),
-        shadowElevation = if (value == null) 3.dp else 5.dp,
+        shadowElevation = if (value == null) 2.dp else 4.dp,
     ) {
         if (value == null) {
             // Phase 1.3: Neutral dice face until the current player rolls
