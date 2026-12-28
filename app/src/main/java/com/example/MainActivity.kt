@@ -8,66 +8,59 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.example.core.di.AppContainer
-import com.example.core.i18n.LocalAppLanguage
-import com.example.navigation.NoirZoneNavHost
-import com.example.shared.model.AppSettings
-import com.example.ui.theme.NoirZoneTheme
+import com.example.nz.core.LocalNzLang
+import com.example.nz.core.NzAppContainer
+import com.example.nz.ui.NzNavHost
+import com.example.nz.ui.theme.NoirZonePlatformTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var container: AppContainer
+    private lateinit var container: NzAppContainer
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        container = AppContainer(applicationContext)
+        container = NzAppContainer(applicationContext)
 
-        // Keep synthesized sound/music/vibration manager synced with persisted user settings
+        // Load persistent state and keep sound/music/vibration synced with user preferences
         lifecycleScope.launch {
-            container.hubRepository.refresh()
-            container.settingsRepository.settings.collect { prefs ->
-                container.soundManager.updateSettings(
-                    sound = prefs.soundEnabled,
-                    music = prefs.musicEnabled,
-                    vibration = prefs.vibrationEnabled,
+            container.repo.load()
+            container.repo.snapshot.collect { snap ->
+                container.sound.updateSettings(
+                    sound = snap.settings.soundEnabled,
+                    music = snap.settings.musicEnabled,
+                    vibration = snap.settings.vibrationEnabled,
                 )
             }
         }
 
         enableEdgeToEdge()
         setContent {
-            val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(
-                initialValue = AppSettings(),
-            )
-            CompositionLocalProvider(LocalAppLanguage provides settings.language) {
-                NoirZoneTheme {
-                    NoirZoneNavHost(container = container)
+            val snap by container.repo.snapshot.collectAsStateWithLifecycle()
+            CompositionLocalProvider(LocalNzLang provides snap.settings.language) {
+                NoirZonePlatformTheme(
+                    themeId = snap.settings.activeThemeId,
+                    lang = snap.settings.language,
+                ) {
+                    NzNavHost(container = container)
                 }
             }
         }
     }
 
     override fun onPause() {
-        container.soundManager.stopAmbientMusic()
+        container.sound.stopAmbientMusic()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch {
-            val music = container.storage.getString(com.example.shared.model.GameConstants.KEY_MUSIC)
-                ?.toBooleanStrictOrNull() ?: false
-            val sound = container.storage.getString(com.example.shared.model.GameConstants.KEY_SOUND)
-                ?.toBooleanStrictOrNull() ?: true
-            val vib = container.storage.getString(com.example.shared.model.GameConstants.KEY_VIBRATION)
-                ?.toBooleanStrictOrNull() ?: true
-            container.soundManager.updateSettings(sound, music, vib)
-        }
+        val s = container.repo.snapshot.value.settings
+        container.sound.updateSettings(s.soundEnabled, s.musicEnabled, s.vibrationEnabled)
     }
 
     override fun onDestroy() {
-        container.soundManager.release()
+        container.sound.release()
         super.onDestroy()
     }
 }
