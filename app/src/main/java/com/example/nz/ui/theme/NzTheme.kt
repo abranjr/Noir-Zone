@@ -19,10 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.nz.core.AppLang
-import com.example.nz.core.NzCatalog
-import com.example.nz.core.ThemeSkinDef
+import com.example.nz.core.NzStoreCatalog
 
-// English fonts — bold modern gaming display + crisp readable sans
+// SF Pro-like clean geometric display + readable sans
 val SpaceGroteskFamily = FontFamily(
     Font(R.font.space_grotesk, FontWeight.Normal),
     Font(R.font.space_grotesk, FontWeight.Medium),
@@ -37,7 +36,6 @@ val PlusJakartaSansFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold),
 )
 
-// Bangla fonts — authentic conjunct rendering
 val BalooDa2Family = FontFamily(
     Font(R.font.baloo_da_2, FontWeight.Normal),
     Font(R.font.baloo_da_2, FontWeight.SemiBold),
@@ -68,104 +66,102 @@ data class NzPalette(
     val primarySoft: Color,
     val accent: Color,
     val accentSoft: Color,
-    val gold: Color = Color(0xFFF8C146),
-    val goldDeep: Color = Color(0xFFC78A10),
-    val ludoGreen: Color = Color(0xFF22C58B),
-    val carromAmber: Color = Color(0xFFFFAE42),
-    val snakesCoral: Color = Color(0xFFFF5E6C),
-    val quizCyan: Color = Color(0xFF2CB9FF),
-    val wordViolet: Color = Color(0xFFB47CFF),
-    val danger: Color = Color(0xFFFF5263),
-    val success: Color = Color(0xFF22C58B),
+    val hairline: Color,
+    val gold: Color = Color(0xFFFFB800),
+    val goldDeep: Color = Color(0xFFC77D00),
+    val ludoGreen: Color = Color(0xFF34C759),
+    val carromAmber: Color = Color(0xFFFF9500),
+    val snakesCoral: Color = Color(0xFFFF3B30),
+    val quizCyan: Color = Color(0xFF007AFF),
+    val wordViolet: Color = Color(0xFFAF52DE),
+    val danger: Color = Color(0xFFFF3B30),
+    val success: Color = Color(0xFF34C759),
 )
 
-val LocalNzPalette = staticCompositionLocalOf { paletteForTheme(NzCatalog.themes.first()) }
+val LocalNzPalette = staticCompositionLocalOf { iosPalette(isDark = false, accentId = "th_ios_blue") }
+val LocalReduceMotion = staticCompositionLocalOf { false }
 
-fun paletteForTheme(skin: ThemeSkinDef): NzPalette {
-    val primary = Color(skin.primaryHex)
-    val accent = Color(skin.accentHex)
-    return if (skin.isLight) {
-        NzPalette(
-            isLight = true,
-            bgDeep = Color(0xFFF2F5FA),
-            bgMid = Color(0xFFE9EFF7),
-            surface = Color(0xFFFFFFFF),
-            surfaceElevated = Color(0xFFF7F9FC),
-            glassFill = Color(0xE8FFFFFF),
-            glassBorder = Color(0x1F0F172A),
-            glassHighlight = Color(0xFFFFFFFF),
-            textPrimary = Color(0xFF141A26),
-            textSecondary = Color(0xFF4F5D75),
-            textMuted = Color(0xFF7A879C),
-            primary = primary,
-            primarySoft = primary.copy(alpha = 0.13f),
-            accent = accent,
-            accentSoft = accent.copy(alpha = 0.14f),
-        )
-    } else {
-        val bg = Color(skin.bgHex)
-        val surf = Color(skin.surfaceHex)
+fun iosPalette(isDark: Boolean, accentId: String): NzPalette {
+    val item = NzStoreCatalog.byId[accentId]
+    val primary = if (item != null) Color(item.primaryHex) else Color(if (isDark) 0xFF0A84FF else 0xFF007AFF)
+    val accent = if (item != null) Color(item.secondaryHex) else Color(if (isDark) 0xFF30D158 else 0xFF34C759)
+    return if (isDark) {
         NzPalette(
             isLight = false,
-            bgDeep = bg,
-            bgMid = surf,
-            surface = surf,
-            surfaceElevated = lerpColor(surf, Color.White, 0.055f),
-            glassFill = lerpColor(surf, Color.White, 0.08f).copy(alpha = 0.88f),
-            glassBorder = Color.White.copy(alpha = 0.11f),
-            glassHighlight = Color.White.copy(alpha = 0.24f),
-            textPrimary = Color(0xFFF4F7FC),
-            textSecondary = Color(0xFF9EAAC2),
-            textMuted = Color(0xFF6B7892),
+            bgDeep = Color(0xFF000000),
+            bgMid = Color(0xFF0C0C0E),
+            surface = Color(0xFF1C1C1E),
+            surfaceElevated = Color(0xFF2C2C2E),
+            glassFill = Color(0xCC242426),
+            glassBorder = Color.White.copy(alpha = 0.14f),
+            glassHighlight = Color.White.copy(alpha = 0.28f),
+            textPrimary = Color(0xFFFFFFFF),
+            textSecondary = Color(0xFFAEAEB2),
+            textMuted = Color(0xFF6E6E73),
             primary = primary,
-            primarySoft = primary.copy(alpha = 0.18f),
+            primarySoft = primary.copy(alpha = 0.22f),
             accent = accent,
-            accentSoft = accent.copy(alpha = 0.18f),
+            accentSoft = accent.copy(alpha = 0.20f),
+            hairline = Color(0xFF38383A),
+        )
+    } else {
+        NzPalette(
+            isLight = true,
+            bgDeep = Color(0xFFF2F2F7),
+            bgMid = Color(0xFFEBEBF2),
+            surface = Color(0xFFFFFFFF),
+            surfaceElevated = Color(0xFFF7F7FA),
+            glassFill = Color(0xD8FFFFFF),
+            glassBorder = Color(0x1C000000),
+            glassHighlight = Color.White.copy(alpha = 0.96f),
+            textPrimary = Color(0xFF000000),
+            textSecondary = Color(0xFF636366),
+            textMuted = Color(0xFF8E8E93),
+            primary = primary,
+            primarySoft = primary.copy(alpha = 0.12f),
+            accent = accent,
+            accentSoft = accent.copy(alpha = 0.13f),
+            hairline = Color(0x283C3C43),
         )
     }
 }
 
-private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
-    red = a.red + (b.red - a.red) * t,
-    green = a.green + (b.green - a.green) * t,
-    blue = a.blue + (b.blue - a.blue) * t,
-    alpha = a.alpha + (b.alpha - a.alpha) * t,
-)
-
 private fun buildTypography(lang: AppLang): Typography {
-    val display = if (lang == AppLang.BANGLA) BalooDa2Family else SpaceGroteskFamily
+    val display = if (lang == AppLang.BANGLA) BalooDa2Family else PlusJakartaSansFamily
     val body = if (lang == AppLang.BANGLA) HindSiliguriFamily else PlusJakartaSansFamily
     return Typography(
-        displaySmall = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp),
-        headlineMedium = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp),
-        headlineSmall = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
-        titleLarge = TextStyle(fontFamily = display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
-        titleMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
+        displaySmall = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.6).sp),
+        headlineMedium = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp),
+        headlineSmall = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
+        titleLarge = TextStyle(fontFamily = display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp),
+        titleMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp),
         titleSmall = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp),
-        bodyLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
+        bodyLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
         bodyMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
-        bodySmall = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 17.sp),
-        labelLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 18.sp),
-        labelMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp),
-        labelSmall = TextStyle(fontFamily = body, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp),
+        bodySmall = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
+        labelLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp),
+        labelMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp),
+        labelSmall = TextStyle(fontFamily = body, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 13.sp),
     )
 }
 
 private val NzShapes = Shapes(
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
 )
 
 @Composable
 fun NoirZonePlatformTheme(
     themeId: String,
     lang: AppLang,
+    isDarkMode: Boolean = false,
+    reduceMotion: Boolean = false,
+    accentItemId: String = "th_ios_blue",
     content: @Composable () -> Unit,
 ) {
-    val skin = NzCatalog.themes.firstOrNull { it.id == themeId } ?: NzCatalog.themes.first()
-    val palette = paletteForTheme(skin)
+    val palette = iosPalette(isDark = isDarkMode, accentId = accentItemId)
     val colorScheme = if (palette.isLight) {
         lightColorScheme(
             primary = palette.primary,
@@ -180,7 +176,7 @@ fun NoirZonePlatformTheme(
             onSurface = palette.textPrimary,
             surfaceVariant = palette.surfaceElevated,
             onSurfaceVariant = palette.textSecondary,
-            outline = palette.glassBorder,
+            outline = palette.hairline,
             error = palette.danger,
         )
     } else {
@@ -197,12 +193,15 @@ fun NoirZonePlatformTheme(
             onSurface = palette.textPrimary,
             surfaceVariant = palette.surfaceElevated,
             onSurfaceVariant = palette.textSecondary,
-            outline = palette.glassBorder,
+            outline = palette.hairline,
             error = palette.danger,
         )
     }
 
-    CompositionLocalProvider(LocalNzPalette provides palette) {
+    CompositionLocalProvider(
+        LocalNzPalette provides palette,
+        LocalReduceMotion provides reduceMotion,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = buildTypography(lang),

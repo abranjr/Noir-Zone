@@ -32,7 +32,7 @@ data class SnakesState(
 object SnakesEngine {
     private val colors = listOf(0xFF2CB9FF, 0xFFFF5E6C, 0xFF22C58B, 0xFFFFAE42)
 
-    fun snakesForLevel(level: Int): Map<Int, Int> {
+    fun snakesForLevel(level: Int, extraSnakes: Int = 0): Map<Int, Int> {
         val base = linkedMapOf(
             98 to 78,
             95 to 75,
@@ -44,12 +44,18 @@ object SnakesEngine {
             49 to 11,
             16 to 6,
         )
-        if (level >= 5) base[74] = 52
-        if (level >= 8) base[82] = 43
+        val bonusPool = listOf(74 to 52, 82 to 43, 94 to 48, 79 to 37)
+        val totalExtra = maxOf(
+            extraSnakes,
+            (if (level >= 5) 1 else 0) + (if (level >= 8) 1 else 0),
+        ).coerceIn(0, bonusPool.size)
+        for (i in 0 until totalExtra) {
+            base[bonusPool[i].first] = bonusPool[i].second
+        }
         return base
     }
 
-    fun laddersForLevel(level: Int): Map<Int, Int> {
+    fun laddersForLevel(level: Int, removeLadders: Int = 0): Map<Int, Int> {
         val base = linkedMapOf(
             2 to 38,
             7 to 14,
@@ -62,7 +68,11 @@ object SnakesEngine {
             71 to 91,
             78 to 97,
         )
-        if (level >= 6) base.remove(28)
+        val removable = listOf(28, 21, 51)
+        val toRemove = maxOf(removeLadders, if (level >= 6) 1 else 0).coerceIn(0, removable.size)
+        for (i in 0 until toRemove) {
+            base.remove(removable[i])
+        }
         return base
     }
 
@@ -85,6 +95,8 @@ object SnakesEngine {
         level: Int = 1,
         difficulty: Difficulty = Difficulty.EASY,
         humanName: String = "You",
+        extraSnakes: Int = 0,
+        removeLadders: Int = 0,
     ): SnakesState {
         val count = playerCount.coerceIn(2, 4)
         val players = (0 until count).map { idx ->
@@ -107,8 +119,8 @@ object SnakesEngine {
         }
         return SnakesState(
             players = players,
-            snakes = snakesForLevel(level),
-            ladders = laddersForLevel(level),
+            snakes = snakesForLevel(level, extraSnakes),
+            ladders = laddersForLevel(level, removeLadders),
             level = level,
             difficulty = difficulty,
             statusEn = "${players[0].nameEn}'s turn — roll dice",

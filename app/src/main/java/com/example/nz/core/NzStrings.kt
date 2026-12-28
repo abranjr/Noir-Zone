@@ -37,6 +37,8 @@ object NzStrings {
     fun claim(lang: AppLang) = pick(lang, "Claim", "সংগ্রহ")
     fun claimed(lang: AppLang) = pick(lang, "Claimed", "নেওয়া হয়েছে")
     fun unlock(lang: AppLang) = pick(lang, "Unlock", "আনলক")
+    fun equip(lang: AppLang) = pick(lang, "Equip", "ব্যবহার")
+    fun equipped(lang: AppLang) = pick(lang, "Equipped", "ব্যবহৃত")
     fun next(lang: AppLang) = pick(lang, "Next", "পরবর্তী")
     fun back(lang: AppLang) = pick(lang, "Back", "পিছনে")
     fun close(lang: AppLang) = pick(lang, "Close", "বন্ধ করুন")

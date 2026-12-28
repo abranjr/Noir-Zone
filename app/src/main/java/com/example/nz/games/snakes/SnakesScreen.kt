@@ -60,8 +60,11 @@ import com.example.core.audio.SoundFeedbackManager
 import com.example.nz.core.Difficulty
 import com.example.nz.core.GameId
 import com.example.nz.core.LocalNzLang
+import com.example.nz.core.GameOptions
 import com.example.nz.core.NzSnapshot
 import com.example.nz.core.NzStrings
+import com.example.nz.core.StoreSlot
+import com.example.nz.ui.components.NzAvatarView
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzStarRow
@@ -84,20 +87,41 @@ fun SnakesScreen(
 ) {
     val p = LocalNzPalette.current
     val lang = LocalNzLang.current
-    val diff = when {
-        level <= 3 -> Difficulty.EASY
-        level <= 7 -> Difficulty.MEDIUM
-        else -> Difficulty.HARD
-    }
+    val savedOpts = snapshot.gameOptions[GameId.SNAKES] ?: GameOptions()
+    val rCfg = snapshot.rankDifficulty
+    val diff = rCfg.difficulty
+    val snakeSkin = snapshot.equippedId(StoreSlot.SNAKE_STYLE)
+    val ladderSkin = snapshot.equippedId(StoreSlot.LADDER_STYLE)
+    val boardSkin = snapshot.equippedId(StoreSlot.SNAKE_BOARD)
 
-    var vsAi by remember { mutableStateOf(true) }
-    var playerCount by remember { mutableIntStateOf(2) }
-    var state by remember { mutableStateOf(SnakesEngine.createGame(2, true, level, diff, snapshot.playerName)) }
+    var vsAi by remember { mutableStateOf(savedOpts.vsAi) }
+    var playerCount by remember { mutableIntStateOf(savedOpts.playerCount.coerceIn(2, 4)) }
+    var state by remember {
+        mutableStateOf(
+            SnakesEngine.createGame(
+                playerCount = savedOpts.playerCount.coerceIn(2, 4),
+                vsAi = savedOpts.vsAi,
+                level = level,
+                difficulty = diff,
+                humanName = snapshot.playerName,
+                extraSnakes = rCfg.snakesExtraCount,
+                removeLadders = rCfg.laddersRemovedCount,
+            ),
+        )
+    }
     var reported by remember { mutableStateOf(false) }
 
     fun restart() {
         reported = false
-        state = SnakesEngine.createGame(playerCount, vsAi, level, diff, snapshot.playerName)
+        state = SnakesEngine.createGame(
+            playerCount = playerCount,
+            vsAi = vsAi,
+            level = level,
+            difficulty = diff,
+            humanName = snapshot.playerName,
+            extraSnakes = rCfg.snakesExtraCount,
+            removeLadders = rCfg.laddersRemovedCount,
+        )
     }
 
     LaunchedEffect(state.finished) {
@@ -203,6 +227,14 @@ fun SnakesScreen(
                         border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) pc else p.glassBorder),
                     ) {
                         Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (pl.seat == 0) {
+                                NzAvatarView(
+                                    avatarItemId = snapshot.equippedId(StoreSlot.AVATAR),
+                                    photoPath = snapshot.profilePhotoPath,
+                                    frameItemId = snapshot.equippedId(StoreSlot.FRAME),
+                                    size = 20.dp,
+                                )
+                            }
                             Text(NzStrings.pick(lang, pl.nameEn, pl.nameBn), style = MaterialTheme.typography.labelSmall, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("#${NzStrings.num(lang, pl.pos)}", style = MaterialTheme.typography.labelLarge, color = pc, fontWeight = FontWeight.Bold)
                         }
@@ -219,9 +251,24 @@ fun SnakesScreen(
                     .testTag("snakes_board_canvas"),
             ) {
                 val cell = size.width / 10f
-                val tileA = if (p.isLight) Color(0xFFF6F8FC) else Color(0xFF192130)
-                val tileB = if (p.isLight) Color(0xFFE7ECF6) else Color(0xFF121824)
-                val numColor = if (p.isLight) android.graphics.Color.rgb(80, 95, 120) else android.graphics.Color.argb(175, 210, 222, 245)
+                val (tileA, tileB) = when (boardSkin) {
+                    "sn_b_meadow" -> Color(0xFFF0FAF2) to Color(0xFFD5EEDA)
+                    "sn_b_sunset" -> Color(0xFFFFEFE8) to Color(0xFFF3DBE4)
+                    else -> (if (p.isLight) Color(0xFFF6F8FC) else Color(0xFF192130)) to (if (p.isLight) Color(0xFFE7ECF6) else Color(0xFF121824))
+                }
+                val numColor = if (p.isLight || boardSkin != "sn_b_studio") android.graphics.Color.rgb(70, 82, 102) else android.graphics.Color.argb(175, 210, 222, 245)
+                val (ladderRail, ladderRung) = when (ladderSkin) {
+                    "sn_l_bamboo" -> Color(0xFF9C6644) to Color(0xFFDDB892)
+                    "sn_l_gold" -> Color(0xFFD99B1F) to Color(0xFFFFE082)
+                    "sn_l_crystal" -> Color(0xFF0A84FF) to Color(0xFFBAE6FD)
+                    else -> Color(0xFF22C58B) to Color(0xFF7AF2C4)
+                }
+                val (snakeBody, snakeHead) = when (snakeSkin) {
+                    "sn_s_emerald" -> Color(0xFF2E9E47) to Color(0xFF145A26)
+                    "sn_s_gold" -> Color(0xFFD99B1F) to Color(0xFF9A6800)
+                    "sn_s_neon" -> Color(0xFFFF2D55) to Color(0xFFBF5AF2)
+                    else -> Color(0xFFFF5E6C) to Color(0xFFFF2F47)
+                }
 
                 val textPaint = Paint().apply {
                     color = numColor
@@ -236,8 +283,8 @@ fun SnakesScreen(
                     val y = row * cell
                     val tint = when {
                         sq == 100 -> p.gold.copy(alpha = 0.45f)
-                        sq in state.ladders -> p.ludoGreen.copy(alpha = 0.22f)
-                        sq in state.snakes -> p.snakesCoral.copy(alpha = 0.22f)
+                        sq in state.ladders -> ladderRail.copy(alpha = 0.22f)
+                        sq in state.snakes -> snakeBody.copy(alpha = 0.22f)
                         (col + row) % 2 == 0 -> tileA
                         else -> tileB
                     }
@@ -260,14 +307,14 @@ fun SnakesScreen(
                     val ang = atan2(e.y - s.y, e.x - s.x)
                     val perpX = -sin(ang) * cell * 0.14f
                     val perpY = cos(ang) * cell * 0.14f
-                    drawLine(Color(0xFF22C58B), Offset(s.x + perpX, s.y + perpY), Offset(e.x + perpX, e.y + perpY), cell * 0.08f, StrokeCap.Round)
-                    drawLine(Color(0xFF22C58B), Offset(s.x - perpX, s.y - perpY), Offset(e.x - perpX, e.y - perpY), cell * 0.08f, StrokeCap.Round)
+                    drawLine(ladderRail, Offset(s.x + perpX, s.y + perpY), Offset(e.x + perpX, e.y + perpY), cell * 0.08f, StrokeCap.Round)
+                    drawLine(ladderRail, Offset(s.x - perpX, s.y - perpY), Offset(e.x - perpX, e.y - perpY), cell * 0.08f, StrokeCap.Round)
                     val steps = (hypot(e.x - s.x, e.y - s.y) / (cell * 0.45f)).toInt().coerceAtLeast(3)
                     for (i in 1 until steps) {
                         val t = i.toFloat() / steps
                         val mx = s.x + (e.x - s.x) * t
                         val my = s.y + (e.y - s.y) * t
-                        drawLine(Color(0xFF7AF2C4), Offset(mx + perpX, my + perpY), Offset(mx - perpX, my - perpY), cell * 0.06f, StrokeCap.Round)
+                        drawLine(ladderRung, Offset(mx + perpX, my + perpY), Offset(mx - perpX, my - perpY), cell * 0.06f, StrokeCap.Round)
                     }
                 }
 
@@ -285,8 +332,8 @@ fun SnakesScreen(
                         moveTo(s.x, s.y)
                         cubicTo(c1.x, c1.y, c2.x, c2.y, e.x, e.y)
                     }
-                    drawPath(path, Color(0xFFFF5E6C).copy(alpha = 0.85f), style = Stroke(cell * 0.14f, cap = StrokeCap.Round))
-                    drawCircle(Color(0xFFFF2F47), cell * 0.18f, s)
+                    drawPath(path, snakeBody.copy(alpha = 0.85f), style = Stroke(cell * 0.14f, cap = StrokeCap.Round))
+                    drawCircle(snakeHead, cell * 0.18f, s)
                     drawCircle(Color.White, cell * 0.045f, Offset(s.x - cell * 0.06f, s.y - cell * 0.04f))
                     drawCircle(Color.White, cell * 0.045f, Offset(s.x + cell * 0.06f, s.y - cell * 0.04f))
                 }

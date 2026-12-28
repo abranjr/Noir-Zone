@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.nz.core.LocalNzLang
 import com.example.nz.core.NzAppContainer
+import com.example.nz.core.StoreSlot
 import com.example.nz.ui.NzNavHost
 import com.example.nz.ui.theme.NoirZonePlatformTheme
 import kotlinx.coroutines.launch
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
                 NoirZonePlatformTheme(
                     themeId = snap.settings.activeThemeId,
                     lang = snap.settings.language,
+                    isDarkMode = snap.settings.isDarkMode,
+                    reduceMotion = snap.settings.reduceMotion,
+                    accentItemId = snap.equippedId(StoreSlot.THEME),
                 ) {
                     NzNavHost(container = container)
                 }

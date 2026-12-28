@@ -57,8 +57,11 @@ import com.example.core.audio.SoundFeedbackManager
 import com.example.nz.core.Difficulty
 import com.example.nz.core.GameId
 import com.example.nz.core.LocalNzLang
+import com.example.nz.core.GameOptions
 import com.example.nz.core.NzSnapshot
 import com.example.nz.core.NzStrings
+import com.example.nz.core.StoreSlot
+import com.example.nz.ui.components.NzAvatarView
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzStarRow
@@ -78,14 +81,15 @@ fun CarromScreen(
 ) {
     val p = LocalNzPalette.current
     val lang = LocalNzLang.current
-    val defaultDiff = when {
-        level <= 3 -> Difficulty.EASY
-        level <= 7 -> Difficulty.MEDIUM
-        else -> Difficulty.HARD
-    }
+    val savedOpts = snapshot.gameOptions[GameId.CARROM] ?: GameOptions()
+    val defaultDiff = snapshot.rankDifficulty.difficulty
+    val strikerSkin = snapshot.equippedId(StoreSlot.CARROM_STRIKER)
+    val coinsSkin = snapshot.equippedId(StoreSlot.CARROM_COINS)
+    val boardSkin = snapshot.equippedId(StoreSlot.CARROM_BOARD)
+    val pocketSkin = snapshot.equippedId(StoreSlot.CARROM_POCKET)
 
-    var vsAi by remember { mutableStateOf(true) }
-    var state by remember { mutableStateOf(CarromEngine.createGame(level, true, defaultDiff)) }
+    var vsAi by remember { mutableStateOf(savedOpts.vsAi) }
+    var state by remember { mutableStateOf(CarromEngine.createGame(level, savedOpts.vsAi, defaultDiff)) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragCurr by remember { mutableStateOf<Offset?>(null) }
     var reportedFinish by remember { mutableStateOf(false) }
@@ -178,7 +182,13 @@ fun CarromScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    NzAvatarView(
+                        avatarItemId = snapshot.equippedId(StoreSlot.AVATAR),
+                        photoPath = snapshot.profilePhotoPath,
+                        frameItemId = snapshot.equippedId(StoreSlot.FRAME),
+                        size = 40.dp,
+                    )
                     CarromScoreChip(
                         label = NzStrings.pick(lang, snapshot.playerName, "আপনি"),
                         score = state.scores[0],
@@ -243,17 +253,40 @@ fun CarromScreen(
                 val s = size.width / CarromEngine.BOARD
                 val boardW = size.width
 
-                // Outer walnut mahogany frame
+                val (frameCols, surfaceCols) = when (boardSkin) {
+                    "cr_b_walnut" -> listOf(Color(0xFF18191E), Color(0xFF0E0F12)) to listOf(Color(0xFF3A3D47), Color(0xFF24262E))
+                    "cr_b_frost" -> listOf(Color(0xFF1B4965), Color(0xFF0E2F44)) to listOf(Color(0xFFEAF6FF), Color(0xFFCDE9FC))
+                    else -> listOf(Color(0xFF3B2418), Color(0xFF1F120C), Color(0xFF3E2618)) to listOf(Color(0xFFF3E2C2), Color(0xFFE1C99E))
+                }
+                val pocketRim = when (pocketSkin) {
+                    "cr_pk_spark" -> Color(0xFF5AC8FA)
+                    "cr_pk_flare" -> Color(0xFFFF9500)
+                    else -> Color(0xFFD9AE5F)
+                }
+                val strikerColor = when (strikerSkin) {
+                    "cr_st_jade" -> Color(0xFF34C759)
+                    "cr_st_ruby" -> Color(0xFFFF3B30)
+                    "cr_st_prism" -> Color(0xFFAF52DE)
+                    "cr_st_legend" -> Color(0xFFFFD166)
+                    else -> p.primary
+                }
+                val (whiteCoin, blackCoin) = when (coinsSkin) {
+                    "cr_c_pearl" -> Color(0xFFF7F7FA) to Color(0xFF48484A)
+                    "cr_c_gold" -> Color(0xFFFFD166) to Color(0xFF141416)
+                    else -> Color(0xFFFAF5EA) to Color(0xFF23252C)
+                }
+
+                // Outer frame
                 drawRoundRect(
-                    brush = Brush.linearGradient(listOf(Color(0xFF3B2418), Color(0xFF1F120C), Color(0xFF3E2618))),
+                    brush = Brush.linearGradient(frameCols),
                     size = Size(boardW, boardW),
                     cornerRadius = CornerRadius(32f * s, 32f * s),
                 )
-                // Playing surface (warm satin maple ivory)
+                // Playing surface
                 val m = CarromEngine.WALL_MARGIN * s
                 drawRoundRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFF3E2C2), Color(0xFFE1C99E)),
+                        colors = surfaceCols,
                         center = Offset(boardW / 2f, boardW / 2f),
                         radius = boardW * 0.65f,
                     ),
@@ -283,7 +316,7 @@ fun CarromScreen(
                 CarromEngine.pockets.forEach { (px, py) ->
                     val pr = CarromEngine.POCKET_RADIUS * s
                     drawCircle(Color(0xFF100C0A), pr, Offset(px * s, py * s))
-                    drawCircle(Color(0xFFD9AE5F).copy(alpha = 0.45f), pr, Offset(px * s, py * s), style = Stroke(2.5f * s))
+                    drawCircle(pocketRim.copy(alpha = 0.70f), pr, Offset(px * s, py * s), style = Stroke(3f * s))
                 }
 
                 // Slingshot aim preview line
@@ -317,12 +350,12 @@ fun CarromScreen(
                     drawCircle(Color.Black.copy(alpha = 0.30f), r * 0.95f, Offset(cx + 2f * s, cy + 4f * s))
                     when (d.type) {
                         DiscType.WHITE -> {
-                            drawCircle(Color(0xFFFAF5EA), r, Offset(cx, cy))
+                            drawCircle(whiteCoin, r, Offset(cx, cy))
                             drawCircle(Color(0xFFC2B290), r, Offset(cx, cy), style = Stroke(2.5f * s))
                             drawCircle(Color(0xFFD8C9A9), r * 0.56f, Offset(cx, cy), style = Stroke(2f * s))
                         }
                         DiscType.BLACK -> {
-                            drawCircle(Color(0xFF23252C), r, Offset(cx, cy))
+                            drawCircle(blackCoin, r, Offset(cx, cy))
                             drawCircle(Color(0xFF5D6472), r, Offset(cx, cy), style = Stroke(2.5f * s))
                             drawCircle(Color(0xFF474E5C), r * 0.56f, Offset(cx, cy), style = Stroke(2f * s))
                         }
@@ -332,7 +365,7 @@ fun CarromScreen(
                             drawCircle(Color(0xFFFF96A3), r * 0.48f, Offset(cx, cy))
                         }
                         DiscType.STRIKER -> {
-                            drawCircle(p.primary, r, Offset(cx, cy))
+                            drawCircle(strikerColor, r, Offset(cx, cy))
                             drawCircle(Color.White.copy(alpha = 0.85f), r, Offset(cx, cy), style = Stroke(3f * s))
                             drawCircle(Color.White.copy(alpha = 0.45f), r * 0.55f, Offset(cx, cy), style = Stroke(2f * s))
                         }

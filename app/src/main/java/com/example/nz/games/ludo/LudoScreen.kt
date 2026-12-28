@@ -60,8 +60,11 @@ import com.example.core.audio.SoundFeedbackManager
 import com.example.nz.core.Difficulty
 import com.example.nz.core.GameId
 import com.example.nz.core.LocalNzLang
+import com.example.nz.core.GameOptions
 import com.example.nz.core.NzSnapshot
 import com.example.nz.core.NzStrings
+import com.example.nz.core.StoreSlot
+import com.example.nz.ui.components.NzAvatarView
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzStarRow
@@ -84,20 +87,20 @@ fun LudoScreen(
     val lang = LocalNzLang.current
     val scope = rememberCoroutineScope()
 
-    val defaultDiff = when {
-        level <= 3 -> Difficulty.EASY
-        level <= 7 -> Difficulty.MEDIUM
-        else -> Difficulty.HARD
-    }
+    val savedOpts = snapshot.gameOptions[GameId.LUDO] ?: GameOptions()
+    val defaultDiff = snapshot.rankDifficulty.difficulty
+    val boardSkinId = snapshot.equippedId(StoreSlot.LUDO_BOARD)
+    val pieceSkinId = snapshot.equippedId(StoreSlot.LUDO_PIECE)
+    val diceSkinId = snapshot.equippedId(StoreSlot.LUDO_DICE)
 
-    var vsAi by remember { mutableStateOf(true) }
-    var playerCount by remember { mutableIntStateOf(if (level >= 4) 4 else 2) }
+    var vsAi by remember { mutableStateOf(savedOpts.vsAi) }
+    var playerCount by remember { mutableIntStateOf(savedOpts.playerCount.coerceIn(2, 4)) }
     var difficulty by remember { mutableStateOf(defaultDiff) }
     var state by remember {
         mutableStateOf(
             LudoEngine.createGame(
-                playerCount = if (level >= 4) 4 else 2,
-                vsAi = true,
+                playerCount = savedOpts.playerCount.coerceIn(2, 4),
+                vsAi = savedOpts.vsAi,
                 difficulty = defaultDiff,
                 level = level,
                 humanName = snapshot.playerName,
@@ -272,7 +275,16 @@ fun LudoScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pc))
+                                if (pl.seat == 0) {
+                                    NzAvatarView(
+                                        avatarItemId = snapshot.equippedId(StoreSlot.AVATAR),
+                                        photoPath = snapshot.profilePhotoPath,
+                                        frameItemId = snapshot.equippedId(StoreSlot.FRAME),
+                                        size = 18.dp,
+                                    )
+                                } else {
+                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(pc))
+                                }
                                 Text(
                                     NzStrings.pick(lang, pl.nameEn, pl.nameBn),
                                     style = MaterialTheme.typography.labelSmall,
@@ -296,6 +308,8 @@ fun LudoScreen(
             Box(modifier = Modifier.padding(horizontal = 12.dp)) {
                 LudoBoardCanvas(
                     state = state,
+                    boardSkinId = boardSkinId,
+                    pieceSkinId = pieceSkinId,
                     onTokenTap = { tokenIdx ->
                         if (state.activePlayer.isAi || state.phase != LudoPhase.CHOOSE_TOKEN) return@LudoBoardCanvas
                         val res = LudoEngine.moveToken(state, tokenIdx)
@@ -340,6 +354,12 @@ fun LudoScreen(
                     }
 
                     val canRoll = state.phase == LudoPhase.NEED_ROLL && !state.activePlayer.isAi
+                    val diceBg = when (diceSkinId) {
+                        "ludo_d_gold" -> Color(0xFFD99B1F)
+                        "ludo_d_frost" -> Color(0xFF0A84FF)
+                        "ludo_d_plasma" -> Color(0xFF9D4EDD)
+                        else -> activeColor
+                    }
                     Surface(
                         onClick = {
                             if (!canRoll) return@Surface
@@ -351,7 +371,7 @@ fun LudoScreen(
                         },
                         enabled = canRoll,
                         shape = RoundedCornerShape(18.dp),
-                        color = if (canRoll) activeColor else p.surfaceElevated,
+                        color = if (canRoll) diceBg else p.surfaceElevated,
                         border = BorderStroke(1.5.dp, if (canRoll) Color.White.copy(alpha = 0.5f) else p.glassBorder),
                         modifier = Modifier.size(62.dp).testTag("ludo_roll_dice_btn"),
                     ) {

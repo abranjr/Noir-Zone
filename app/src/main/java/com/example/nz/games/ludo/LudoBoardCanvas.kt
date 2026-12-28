@@ -43,6 +43,8 @@ fun LudoBoardCanvas(
     state: LudoState,
     onTokenTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    boardSkinId: String = "ludo_b_obsidian",
+    pieceSkinId: String = "ludo_p_classic",
 ) {
     val pulseTransition = rememberInfiniteTransition(label = "ludo_pulse")
     val pulse by pulseTransition.animateFloat(
@@ -84,28 +86,31 @@ fun LudoBoardCanvas(
             .testTag("ludo_board_canvas"),
     ) {
         val boardW = size.width
-        val goldBright = Color(0xFFF3D28A)
-        val goldMid = Color(0xFFC99D4A)
-        val goldDark = Color(0xFF7B5920)
-        val obsidian = Color(0xFF141518)
-        val charcoal = Color(0xFF1F2126)
+        val (goldBright, goldMid, goldDark, obsidian, charcoal, tileTop, tileBot) = when (boardSkinId) {
+            "ludo_b_forest" -> LudoDeckPalette(Color(0xFFA7F3D0), Color(0xFF34D399), Color(0xFF065F46), Color(0xFF0B241A), Color(0xFF143527), Color(0xFF1E4A37), Color(0xFF0F2C20))
+            "ludo_b_ocean" -> LudoDeckPalette(Color(0xFFBAE6FD), Color(0xFF38BDF8), Color(0xFF075985), Color(0xFF082036), Color(0xFF0F3152), Color(0xFF19456E), Color(0xFF0D2842))
+            "ludo_b_space" -> LudoDeckPalette(Color(0xFFE9D5FF), Color(0xFFA855F7), Color(0xFF4C1D95), Color(0xFF110C22), Color(0xFF1D1538), Color(0xFF281D4B), Color(0xFF140E29))
+            "ludo_b_royal" -> LudoDeckPalette(Color(0xFFFFE599), Color(0xFFE0A82E), Color(0xFF6B142B), Color(0xFF2A0913), Color(0xFF3D101E), Color(0xFF4C1827), Color(0xFF290913))
+            "ludo_b_marble" -> LudoDeckPalette(Color(0xFF007AFF), Color(0xFF64A6FF), Color(0xFFB0B8C4), Color(0xFFF2F4F8), Color(0xFFE4E8F0), Color(0xFFFFFFFF), Color(0xFFE2E6EE))
+            else -> LudoDeckPalette(Color(0xFFF3D28A), Color(0xFFC99D4A), Color(0xFF7B5920), Color(0xFF141518), Color(0xFF1F2126), Color(0xFF2A2C32), Color(0xFF121316))
+        }
 
-        // Outer beveled antique-gold cabinet frame
+        // Outer beveled frame
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(goldMid, goldDark, Color(0xFF3E2C10))),
+            brush = Brush.verticalGradient(listOf(goldMid, goldDark, Color(0xFF2A2012))),
             topLeft = Offset(0f, 0f),
             size = Size(boardW, boardW),
             cornerRadius = CornerRadius(boardW * 0.045f, boardW * 0.045f),
         )
-        // Raised dark matte playing deck
+        // Raised playing deck
         val deckInset = boardW * 0.018f
         drawRoundRect(
-            brush = Brush.linearGradient(listOf(Color(0xFF202227), obsidian, Color(0xFF101114))),
+            brush = Brush.linearGradient(listOf(charcoal, obsidian, obsidian)),
             topLeft = Offset(deckInset, deckInset),
             size = Size(boardW - deckInset * 2f, boardW - deckInset * 2f),
             cornerRadius = CornerRadius(boardW * 0.036f, boardW * 0.036f),
         )
-        // Thin inner gold trim line
+        // Thin inner trim line
         val trimInset = boardW * 0.032f
         drawRoundRect(
             color = goldMid.copy(alpha = 0.72f),
@@ -125,11 +130,11 @@ fun LudoBoardCanvas(
         drawHomeYard(LudoColor.BLUE, pad, pad + cell * 9f, cell, charcoal)
         drawHomeYard(LudoColor.YELLOW, pad + cell * 9f, pad + cell * 9f, cell, charcoal)
 
-        // Draw raised 3D charcoal outer track tiles
+        // Draw raised 3D outer track tiles
         LudoGeometry.mainTrack.forEachIndexed { idx, c ->
             val x = pad + c.col * cell
             val y = pad + c.row * cell
-            drawBevelTile(x, y, cell, Color(0xFF2A2C32), Color(0xFF121316))
+            drawBevelTile(x, y, cell, tileTop, tileBot)
 
             // Start squares tinted with player's glossy metallic ring
             when (idx) {
@@ -152,7 +157,7 @@ fun LudoBoardCanvas(
             }
         }
 
-        // Outer arm directional gold chevrons pointing into home stretches
+        // Outer arm directional chevrons pointing into home stretches
         drawChevronArrow(pad + 0.5f * cell, pad + 7.5f * cell, 0f, cell * 0.24f, goldBright)
         drawChevronArrow(pad + 7.5f * cell, pad + 0.5f * cell, 90f, cell * 0.24f, goldBright)
         drawChevronArrow(pad + 14.5f * cell, pad + 7.5f * cell, 180f, cell * 0.24f, goldBright)
@@ -161,7 +166,7 @@ fun LudoBoardCanvas(
         // Central 3×3 NOIR ZONE ornamental emblem
         drawCenterEmblem(pad + cell * 6f, pad + cell * 6f, cell * 3f, goldBright, goldMid, obsidian)
 
-        // Corner gold pointer arrows around the central emblem
+        // Corner pointer arrows around the central emblem
         drawDiagonalPointer(pad + 5.75f * cell, pad + 5.75f * cell, 45f, cell * 0.42f, goldBright)
         drawDiagonalPointer(pad + 9.25f * cell, pad + 5.75f * cell, 135f, cell * 0.42f, goldBright)
         drawDiagonalPointer(pad + 9.25f * cell, pad + 9.25f * cell, 225f, cell * 0.42f, goldBright)
@@ -194,11 +199,22 @@ fun LudoBoardCanvas(
                     color = pl.color,
                     isLegal = isLegal,
                     pulse = pulse,
+                    pieceSkinId = pieceSkinId,
                 )
             }
         }
     }
 }
+
+private data class LudoDeckPalette(
+    val goldBright: Color,
+    val goldMid: Color,
+    val goldDark: Color,
+    val obsidian: Color,
+    val charcoal: Color,
+    val tileTop: Color,
+    val tileBot: Color,
+)
 
 private fun DrawScope.drawHomeYard(
     color: LudoColor,
@@ -419,10 +435,18 @@ private fun DrawScope.drawToken(
     color: LudoColor,
     isLegal: Boolean,
     pulse: Float,
+    pieceSkinId: String = "ludo_p_classic",
 ) {
     val main = Color(color.mainHex)
     val glow = Color(color.glowHex)
     val deep = Color(color.deepHex)
+    val rimColor = when (pieceSkinId) {
+        "ludo_p_crystal" -> Color(0xFFA5F3FC)
+        "ludo_p_galaxy" -> Color(0xFFD8B4FE)
+        "ludo_p_animal" -> Color(0xFFFDE68A)
+        "ludo_p_legend" -> Color(0xFFFFD166)
+        else -> Color(0xFFF3D28A)
+    }
 
     if (isLegal) {
         val ringR = radius * (1.26f + pulse * 0.36f)
@@ -437,7 +461,7 @@ private fun DrawScope.drawToken(
     // Contact shadow
     drawCircle(Color.Black.copy(alpha = 0.50f), radius = radius * 0.96f, center = Offset(cx, cy + radius * 0.18f))
     // Outer metallic ring
-    drawCircle(Color(0xFFF3D28A), radius = radius, center = Offset(cx, cy))
+    drawCircle(rimColor, radius = radius, center = Offset(cx, cy))
     // Glossy domed pawn body
     drawCircle(
         brush = Brush.radialGradient(
@@ -448,6 +472,11 @@ private fun DrawScope.drawToken(
         radius = radius * 0.84f,
         center = Offset(cx, cy),
     )
+    when (pieceSkinId) {
+        "ludo_p_crystal" -> drawCircle(Color.White.copy(alpha = 0.72f), radius = radius * 0.44f, center = Offset(cx, cy), style = Stroke(width = radius * 0.14f))
+        "ludo_p_galaxy" -> drawCircle(Color(0xFFE9D5FF), radius = radius * 0.30f, center = Offset(cx, cy))
+        "ludo_p_legend" -> drawCircle(Color(0xFFFFD166), radius = radius * 0.34f, center = Offset(cx, cy), style = Stroke(width = radius * 0.16f))
+    }
     // Specular highlight dot
     drawCircle(Color.White.copy(alpha = 0.68f), radius = radius * 0.24f, center = Offset(cx - radius * 0.26f, cy - radius * 0.28f))
 }

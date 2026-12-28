@@ -5,9 +5,17 @@ import com.example.core.util.BanglaUtils
 import com.example.nz.core.AppLang
 import com.example.nz.core.Difficulty
 import com.example.nz.core.GameId
+import com.example.nz.core.ItemRarity
+import com.example.nz.core.NzBotSkill
 import com.example.nz.core.NzCatalog
+import com.example.nz.core.NzLeaderboard
+import com.example.nz.core.NzRankBand
+import com.example.nz.core.NzRankSystem
 import com.example.nz.core.NzRepository
+import com.example.nz.core.NzStoreCatalog
 import com.example.nz.core.RankTier
+import com.example.nz.core.StoreCategory
+import com.example.nz.core.StoreSlot
 import com.example.nz.games.carrom.CarromEngine
 import com.example.nz.games.carrom.CarromPhase
 import com.example.nz.games.ludo.LudoEngine
@@ -29,6 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.Calendar
 
 private class InMemoryStorage : GameStorageRepository {
     private val map = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -38,6 +47,12 @@ private class InMemoryStorage : GameStorageRepository {
     override suspend fun remove(key: String) { map.value = map.value - key }
     override suspend fun clearAll() { map.value = emptyMap() }
 }
+
+private fun epochOf(year: Int, monthZeroBased: Int, day: Int, hour: Int = 12): Long =
+    Calendar.getInstance().apply {
+        set(year, monthZeroBased, day, hour, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -83,26 +98,256 @@ class NzPlatformTests {
         assertEquals(spin!!.second, settled)
         assertEquals(0, repo.settlePendingSpin())
 
-        // Complete 1 win match -> completes d_win_1 mission; claiming twice must fail
+        // Complete 1 win match -> completes d_win_1 mission; claiming twice must fail; mission gives COINS ONLY (no stars)
         repo.recordMatchResult(GameId.LUDO, level = 1, won = true, starsEarned = 2, score = 100, coinsReward = 40, xpReward = 40)
+        val starsBeforeMission = repo.snapshot.value.rankStarsTotal
+        val coinsBeforeMission = repo.snapshot.value.coins
         assertTrue(repo.claimMission("d_win_1"))
         assertFalse(repo.claimMission("d_win_1"))
+        assertEquals(starsBeforeMission, repo.snapshot.value.rankStarsTotal)
+        assertTrue(repo.snapshot.value.coins > coinsBeforeMission)
     }
 
     @Test
     fun repository_rankIsStrictlyGameplayBased() = runTest {
         val repo = NzRepository(InMemoryStorage())
         repo.load()
-        val initialRank = repo.snapshot.value.rank
-        val initialPts = repo.snapshot.value.rankPoints
-        assertEquals(RankTier.BRONZE, initialRank)
+        assertEquals(RankTier.BRONZE, repo.snapshot.value.rank)
+        assertEquals(NzRankBand.BRONZE, repo.snapshot.value.rankPosition.band)
+        assertEquals(0, repo.snapshot.value.rankStarsTotal)
 
-        // Claiming daily login adds coins & XP only; winning matches drives rank up
+        // Daily login & gift never add rank stars
+        repo.claimDailyLogin()
+        repo.claimDailyFreeGift()
+        assertEquals(0, repo.snapshot.value.rankStarsTotal)
+
+        // 6 consecutive wins in Bronze: 6 wins + two 3-win streak bonuses = 8 stars = Bronze 3, 2 stars
         for (lvl in 1..6) {
             repo.recordMatchResult(GameId.CARROM, level = lvl, won = true, starsEarned = 3, score = 90, coinsReward = 40, xpReward = 60, isPerfect = true)
         }
-        assertTrue(repo.snapshot.value.rankPoints > initialPts + 200)
-        assertTrue(repo.snapshot.value.rank.ordinal >= RankTier.GOLD.ordinal)
+        val pos = repo.snapshot.value.rankPosition
+        assertEquals(8, repo.snapshot.value.rankStarsTotal)
+        assertEquals(NzRankBand.BRONZE, pos.band)
+        assertEquals(3, pos.level)
+        assertEquals(2, pos.starsInLevel)
+        assertEquals(3, pos.starsNeeded)
+    }
+
+    @Test
+    fun rankSystem_exact600StarLadder_andAllBandBoundaries() {
+        val total = NzRankBand.entries
+            .filterNot { it.isFinal }
+            .sumOf { it.starsPerLevel * NzRankSystem.LEVELS_PER_RANK }
+        assertEquals(600, total)
+        assertEquals(600, NzRankSystem.TOTAL_STARS_TO_LEGEND)
+
+        // Check exact start stars & level boundaries
+        assertEquals(0, NzRankSystem.startStarsOf(NzRankBand.BRONZE, 1))
+        assertEquals(15, NzRankSystem.startStarsOf(NzRankBand.SILVER, 1))
+        assertEquals(30, NzRankSystem.startStarsOf(NzRankBand.GOLD, 1))
+        assertEquals(50, NzRankSystem.startStarsOf(NzRankBand.PLATINUM, 1))
+        assertEquals(540, NzRankSystem.startStarsOf(NzRankBand.IMMORTAL, 1))
+        assertEquals(600, NzRankSystem.startStarsOf(NzRankBand.LEGEND, 1))
+
+        val bronze1 = NzRankSystem.fromTotalStars(0)
+        assertEquals(NzRankBand.BRONZE, bronze1.band)
+        assertEquals(1, bronze1.level)
+        assertEquals(0, bronze1.starsInLevel)
+
+        val legend = NzRankSystem.fromTotalStars(600)
+        assertEquals(NzRankBand.LEGEND, legend.band)
+        assertEquals(1, legend.level)
+        assertEquals(1f, legend.fraction)
+
+        val clamped = NzRankSystem.fromTotalStars(999)
+        assertEquals(NzRankBand.LEGEND, clamped.band)
+        assertEquals(600, clamped.totalStars)
+
+        // Difficulty scales progressively with rank
+        assertEquals(NzBotSkill.EASY, NzRankSystem.difficultyFor(NzRankBand.BRONZE).botSkill)
+        assertEquals(NzBotSkill.MEDIUM, NzRankSystem.difficultyFor(NzRankBand.PLATINUM).botSkill)
+        assertEquals(NzBotSkill.SMART, NzRankSystem.difficultyFor(NzRankBand.ELITE_HEROIC).botSkill)
+        assertEquals(NzBotSkill.STRONGEST, NzRankSystem.difficultyFor(NzRankBand.GRANDMASTER).botSkill)
+        assertTrue(
+            NzRankSystem.difficultyFor(NzRankBand.BRONZE).quizSecondsPerQuestion >
+                NzRankSystem.difficultyFor(NzRankBand.LEGEND).quizSecondsPerQuestion,
+        )
+    }
+
+    @Test
+    fun rankSystem_winLossDemotion_streakBonusOnlyBronzeToGold_andProtectionCard() {
+        // Floor at Bronze 1 / 0 stars
+        val floorLoss = NzRankSystem.applyMatchOutcome(currentTotalStars = 0, won = false, newWinStreak = 0, canUseProtectionCard = false)
+        assertEquals(0, floorLoss.updated.totalStars)
+        assertFalse(floorLoss.rankedDown)
+
+        // Demotion from Bronze 2 (0 stars = total 3) drops to Bronze 1 with starsPerLevel - 1 (2)
+        val demote = NzRankSystem.applyMatchOutcome(currentTotalStars = 3, won = false, newWinStreak = 0, canUseProtectionCard = false)
+        assertEquals(NzRankBand.BRONZE, demote.updated.band)
+        assertEquals(1, demote.updated.level)
+        assertEquals(2, demote.updated.starsInLevel)
+        assertTrue(demote.rankedDown)
+
+        // 3-win streak gives +2 in Bronze..Gold
+        val goldStreak = NzRankSystem.applyMatchOutcome(currentTotalStars = 35, won = true, newWinStreak = 3, canUseProtectionCard = false)
+        assertTrue(goldStreak.streakBonusAwarded)
+        assertEquals(2, goldStreak.starDelta)
+
+        // 3-win streak does NOT give bonus in Platinum+
+        val platStreak = NzRankSystem.applyMatchOutcome(currentTotalStars = 50, won = true, newWinStreak = 3, canUseProtectionCard = false)
+        assertFalse(platStreak.streakBonusAwarded)
+        assertEquals(1, platStreak.starDelta)
+
+        // Protection Card blocks 1 star loss
+        val saved = NzRankSystem.applyMatchOutcome(currentTotalStars = 55, won = false, newWinStreak = 0, canUseProtectionCard = true)
+        assertTrue(saved.protectionSaved)
+        assertEquals(0, saved.starDelta)
+        assertEquals(55, saved.updated.totalStars)
+
+        // Entering Legend awards 1,500 coins grand prize
+        val toLegend = NzRankSystem.applyMatchOutcome(currentTotalStars = 599, won = true, newWinStreak = 1, canUseProtectionCard = false)
+        assertTrue(toLegend.enteredLegend)
+        assertEquals(NzRankSystem.LEGEND_GRAND_PRIZE_COINS, toLegend.rewardCoins)
+    }
+
+    @Test
+    fun repository_protectionCard_usableOnlyOncePerDay() = runTest {
+        var now = epochOf(2026, Calendar.MAY, 10)
+        var day = "2026-05-10"
+        val repo = NzRepository(InMemoryStorage(), clockMillis = { now }, dateKeyProvider = { day })
+        repo.load()
+
+        // Default player starts with 1 protection card; win 4 matches so we have stars to protect
+        repeat(4) {
+            repo.recordMatchResult(GameId.QUIZ, 1, won = true, starsEarned = 2, score = 100, coinsReward = 60, xpReward = 20)
+        }
+        // Buy 1 extra protection card so we still have stock for the 2nd loss same day
+        assertTrue(repo.buyStoreItem("spec_protect"))
+        assertEquals(2, repo.snapshot.value.protectionCards)
+        val starsBeforeLosses = repo.snapshot.value.rankStarsTotal
+
+        // 1st loss today: saved by Protection Card
+        repo.recordMatchResult(GameId.QUIZ, 1, won = false, starsEarned = 0, score = 20, coinsReward = 0, xpReward = 5)
+        assertEquals(starsBeforeLosses, repo.snapshot.value.rankStarsTotal)
+        assertEquals(1, repo.snapshot.value.protectionCards)
+        assertTrue(repo.snapshot.value.recentPlays.first().protectionUsed)
+
+        // 2nd loss SAME day: NOT protected even though 1 card remains in inventory
+        repo.recordMatchResult(GameId.QUIZ, 1, won = false, starsEarned = 0, score = 20, coinsReward = 0, xpReward = 5)
+        assertEquals(starsBeforeLosses - 1, repo.snapshot.value.rankStarsTotal)
+        assertEquals(1, repo.snapshot.value.protectionCards)
+
+        // Next day: Protection Card becomes usable again
+        now = epochOf(2026, Calendar.MAY, 11)
+        day = "2026-05-11"
+        repo.recordMatchResult(GameId.QUIZ, 1, won = false, starsEarned = 0, score = 20, coinsReward = 0, xpReward = 5)
+        assertEquals(starsBeforeLosses - 1, repo.snapshot.value.rankStarsTotal)
+        assertEquals(0, repo.snapshot.value.protectionCards)
+    }
+
+    @Test
+    fun repository_seasonReset_removesLegendExclusives_andDropsRanksProperly() = runTest {
+        // Pure formula checks
+        val legendReset = NzRankSystem.applySeasonReset(600)
+        assertEquals(NzRankBand.GRANDMASTER, legendReset.band)
+        assertEquals(1, legendReset.level)
+        assertEquals(NzRankSystem.startStarsOf(NzRankBand.GRANDMASTER, 1), legendReset.totalStars)
+
+        val diamondReset = NzRankSystem.applySeasonReset(NzRankSystem.startStarsOf(NzRankBand.DIAMOND, 4))
+        assertEquals(NzRankBand.PLATINUM, diamondReset.band)
+        assertEquals(1, diamondReset.level)
+
+        val silverReset = NzRankSystem.applySeasonReset(NzRankSystem.startStarsOf(NzRankBand.SILVER, 3))
+        assertEquals(NzRankBand.BRONZE, silverReset.band)
+        assertEquals(0, silverReset.totalStars)
+
+        // End-to-end Legend grant -> next quarter season reset clears Legend exclusives
+        val storage = InMemoryStorage()
+        var now = epochOf(2026, Calendar.JANUARY, 15) // Q1 2026
+        var day = "2026-01-15"
+        val repo = NzRepository(storage, clockMillis = { now }, dateKeyProvider = { day })
+        repo.load()
+        // Reach Legend in a deterministic state by writing stars=599 via export/import
+        val rawState = org.json.JSONObject(storage.getString("nz_v3_state_json")!!)
+        rawState.put("rankStarsTotal", 599)
+        storage.putString("nz_v3_state_json", rawState.toString())
+        repo.load()
+        repo.recordMatchResult(GameId.LUDO, 1, won = true, starsEarned = 3, score = 100, coinsReward = 50, xpReward = 50)
+        assertEquals(NzRankBand.LEGEND, repo.snapshot.value.rankPosition.band)
+        assertTrue(repo.snapshot.value.legendPrizeActive)
+        assertTrue("av_phoenix" in repo.snapshot.value.ownedStoreItems)
+        assertTrue(NzStoreCatalog.legendExclusiveIds.all { it in repo.snapshot.value.ownedStoreItems })
+
+        // Equip Golden Phoenix avatar, then advance to Q2 2026 (3 months later)
+        assertTrue(repo.equipStoreItem("av_phoenix"))
+        assertEquals("av_phoenix", repo.snapshot.value.equippedId(StoreSlot.AVATAR))
+        now = epochOf(2026, Calendar.APRIL, 2) // Q2 2026
+        day = "2026-04-02"
+        assertTrue(repo.checkSeasonAdvance(now))
+        val after = repo.snapshot.value
+        assertEquals(NzRankBand.GRANDMASTER, after.rankPosition.band)
+        assertEquals(1, after.rankPosition.level)
+        assertFalse(after.legendPrizeActive)
+        assertTrue(NzStoreCatalog.legendExclusiveIds.none { it in after.ownedStoreItems })
+        assertEquals("av_leaf", after.equippedId(StoreSlot.AVATAR))
+    }
+
+    @Test
+    fun repository_clockRollbackGuard_blocksDailyGiftAndSeasonAdvance() = runTest {
+        val storage = InMemoryStorage()
+        var now = epochOf(2026, Calendar.JUNE, 20)
+        var day = "2026-06-20"
+        val repo = NzRepository(storage, clockMillis = { now }, dateKeyProvider = { day })
+        repo.load()
+        assertTrue(repo.claimDailyFreeGift() > 0)
+        assertEquals(0, repo.claimDailyFreeGift())
+
+        // Roll clock backwards to yesterday & reload
+        now = epochOf(2026, Calendar.JUNE, 19)
+        day = "2026-06-19"
+        repo.load()
+        assertTrue(repo.snapshot.value.clockRollbackDetected)
+        assertEquals(0, repo.claimDailyFreeGift())
+        assertEquals(0, repo.claimDailyLogin())
+        assertFalse(repo.checkSeasonAdvance(now))
+    }
+
+    @Test
+    fun storeCatalog_mysteryBox_lifelines_andLeaderboard() = runTest {
+        assertTrue("Expected 100+ store items, got ${NzStoreCatalog.allItems.size}", NzStoreCatalog.allItems.size >= 100)
+        assertEquals(9, StoreCategory.entries.size)
+        assertEquals(25, NzStoreCatalog.allNatureAvatars.size)
+        assertEquals(8, NzStoreCatalog.allNatureAvatars.count { it.price == 0 && !it.isRankReward && !it.isStreakReward && !it.isLegendExclusive })
+        assertEquals(8, NzStoreCatalog.allNatureAvatars.count { it.price > 0 && !it.isRankReward && !it.isStreakReward && !it.isLegendExclusive })
+        assertEquals(6, NzStoreCatalog.allNatureAvatars.count { it.isRankReward })
+        assertEquals(2, NzStoreCatalog.allNatureAvatars.count { it.isStreakReward })
+        assertEquals(1, NzStoreCatalog.allNatureAvatars.count { it.isLegendExclusive })
+        assertEquals(100, NzStoreCatalog.mysteryBoxOdds.sumOf { it.percent })
+        assertEquals(listOf(55, 30, 12, 3), NzStoreCatalog.mysteryBoxOdds.map { it.percent })
+        assertEquals(3, NzStoreCatalog.weeklyRotatingItems().size)
+
+        val repo = NzRepository(InMemoryStorage())
+        repo.load()
+        // Earn coins via wins so we can buy cosmetics & Mystery Box
+        repeat(8) {
+            repo.recordMatchResult(GameId.LUDO, 1, won = true, starsEarned = 2, score = 100, coinsReward = 100, xpReward = 20)
+        }
+        assertTrue(repo.buyStoreItem("av_tiger"))
+        assertEquals("av_tiger", repo.snapshot.value.equippedId(StoreSlot.AVATAR))
+        val boxResult = repo.openMysteryBox()
+        assertNotNull(boxResult)
+        assertTrue(boxResult!!.rarity in ItemRarity.entries)
+
+        val initialHintCount = repo.snapshot.value.lifelineCount("quiz_5050")
+        assertTrue(initialHintCount > 0)
+        assertTrue(repo.consumeLifeline("quiz_5050"))
+        assertEquals(initialHintCount - 1, repo.snapshot.value.lifelineCount("quiz_5050"))
+
+        val board = NzLeaderboard.build(repo.snapshot.value)
+        assertEquals(15, board.size)
+        assertEquals(1, board.count { it.isPlayer })
+        assertEquals(1, board.first().rankIndex)
+        assertTrue(board.zipWithNext().all { (a, b) -> a.totalStars >= b.totalStars })
     }
 
     @Test
@@ -157,13 +402,19 @@ class NzPlatformTests {
     }
 
     @Test
-    fun snakesEngine_serpentineMappingExact() {
+    fun snakesEngine_serpentineMappingExact_andSymmetricRankScaling() {
         assertEquals(0 to 9, SnakesEngine.squareToGrid(1))
         assertEquals(9 to 9, SnakesEngine.squareToGrid(10))
         assertEquals(9 to 8, SnakesEngine.squareToGrid(11))
         assertEquals(0 to 0, SnakesEngine.squareToGrid(100))
-        val st = SnakesEngine.createGame(2, true, 1)
-        val (after, ev) = SnakesEngine.rollAndMove(st, forcedDice = 1)
+
+        val base = SnakesEngine.createGame(2, true, 1, extraSnakes = 0, removeLadders = 0)
+        val hard = SnakesEngine.createGame(2, true, 1, extraSnakes = 2, removeLadders = 2)
+        // Both players share the exact same board maps (symmetric rank scaling)
+        assertEquals(base.snakes.size + 2, hard.snakes.size)
+        assertEquals(base.ladders.size - 2, hard.ladders.size)
+
+        val (after, ev) = SnakesEngine.rollAndMove(base, forcedDice = 1)
         // Landing on 2 climbs ladder to 38
         assertEquals("ladder", ev)
         assertEquals(38, after.players[0].pos)
@@ -176,7 +427,7 @@ class NzPlatformTests {
         assertEquals(5, QuizBank.dailyChallengeQuestions(5).size)
         assertTrue(WordBank.englishWords.size >= 15)
         assertTrue(WordBank.banglaWords.size >= 15)
-        // Bangla word "বৃষ্টি" clusters keep kar/conjunct intact
+        // Bangla clusters keep kar/conjunct intact
         val clusters = BanglaUtils.splitGraphemeClusters("নদী")
         assertEquals(listOf("ন", "দী"), clusters)
         assertEquals(AppLang.ENGLISH, NzCatalog.themes.first().isLight.let { AppLang.ENGLISH })
