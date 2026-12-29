@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,8 +31,12 @@ import com.example.nz.games.snakes.SnakesScreen
 import com.example.nz.games.word.WordScreen
 import com.example.nz.ui.components.NzBackdrop
 import com.example.nz.ui.components.NzDynamicIslandBanner
-import com.example.nz.ui.components.NzLiquidNavBar
 import com.example.nz.ui.components.NzTab
+import com.example.nz.ui.glass.LocalInsideBackdropCapture
+import com.example.nz.ui.glass.LocalNzBackdropCapture
+import com.example.nz.ui.glass.NzLiquidGlassNavBar
+import com.example.nz.ui.glass.nzCaptureBackdrop
+import com.example.nz.ui.glass.rememberNzBackdropCapture
 import com.example.nz.ui.screens.NzGamesScreen
 import com.example.nz.ui.screens.NzHomeScreen
 import com.example.nz.ui.screens.NzMultiplayerScreen
@@ -94,12 +99,18 @@ fun NzNavHost(container: NzAppContainer) {
                 }
 
                 composable(NzRoutes.MAIN) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Crossfade(
-                            targetState = selectedTab,
-                            animationSpec = tween(if (snap.settings.animationsEnabled && !snap.settings.reduceMotion) 170 else 0),
-                            label = "nz_tab_crossfade",
-                        ) { tab ->
+                    val backdropCapture = rememberNzBackdropCapture()
+                    CompositionLocalProvider(LocalNzBackdropCapture provides backdropCapture) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalInsideBackdropCapture provides true) {
+                                Crossfade(
+                                    targetState = selectedTab,
+                                    animationSpec = tween(if (snap.settings.animationsEnabled && !snap.settings.reduceMotion) 170 else 0),
+                                    label = "nz_tab_crossfade",
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .nzCaptureBackdrop(backdropCapture),
+                                ) { tab ->
                             when (tab) {
                                 NzTab.HOME -> NzHomeScreen(
                                     snap = snap,
@@ -178,18 +189,19 @@ fun NzNavHost(container: NzAppContainer) {
                                     onResetData = { scope.launch { container.repo.resetAllData() } },
                                 )
                             }
-                        }
+                                }
+                            }
 
-                        // Strictly 4-tab floating Liquid Glass capsule bar
-                        NzLiquidNavBar(
-                            selected = selectedTab,
-                            onSelect = { tab ->
-                                container.sound.playTap()
-                                selectedTab = tab
-                            },
-                            glassTintId = snap.equippedId(StoreSlot.NAV_TINT),
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
+                            // Authentic restrained iOS floating glass capsule tab bar
+                            NzLiquidGlassNavBar(
+                                selected = selectedTab,
+                                onSelect = { tab ->
+                                    container.sound.playTap()
+                                    selectedTab = tab
+                                },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        }
                     }
                 }
 

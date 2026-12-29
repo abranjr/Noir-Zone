@@ -24,6 +24,8 @@ import com.example.nz.games.ludo.LudoPhase
 import com.example.nz.games.quiz.QuizBank
 import com.example.nz.games.snakes.SnakesEngine
 import com.example.nz.games.word.WordBank
+import com.example.nz.ui.glass.NzGlassGovernorMath
+import com.example.nz.ui.glass.NzGlassQualityTier
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -431,5 +433,59 @@ class NzPlatformTests {
         val clusters = BanglaUtils.splitGraphemeClusters("নদী")
         assertEquals(listOf("ন", "দী"), clusters)
         assertEquals(AppLang.ENGLISH, NzCatalog.themes.first().isLight.let { AppLang.ENGLISH })
+    }
+
+    @Test
+    fun liquidGlass_governorAndReadability_andPersistence() = runTest {
+        // Cool & fast 120Hz -> ULTRA
+        assertEquals(
+            NzGlassQualityTier.ULTRA,
+            NzGlassGovernorMath.evaluateTier(supportsAgsl = true, supportsBlur = true, thermalStatus = 0, avgFrameMs = 8.3f),
+        )
+        // Frame dip or moderate heat -> BALANCED
+        assertEquals(
+            NzGlassQualityTier.BALANCED,
+            NzGlassGovernorMath.evaluateTier(supportsAgsl = true, supportsBlur = true, thermalStatus = 2, avgFrameMs = 8.3f),
+        )
+        assertEquals(
+            NzGlassQualityTier.BALANCED,
+            NzGlassGovernorMath.evaluateTier(supportsAgsl = true, supportsBlur = true, thermalStatus = 0, avgFrameMs = 15.0f),
+        )
+        // Severe heat or >20ms frames -> LIGHTWEIGHT (guaranteed smooth 60fps+)
+        assertEquals(
+            NzGlassQualityTier.LIGHTWEIGHT,
+            NzGlassGovernorMath.evaluateTier(supportsAgsl = true, supportsBlur = true, thermalStatus = 3, avgFrameMs = 8.3f),
+        )
+        assertEquals(
+            NzGlassQualityTier.LIGHTWEIGHT,
+            NzGlassGovernorMath.evaluateTier(supportsAgsl = true, supportsBlur = true, thermalStatus = 0, avgFrameMs = 24.0f),
+        )
+        // API < 31 without blur -> LIGHTWEIGHT even if user requests ULTRA
+        assertEquals(
+            NzGlassQualityTier.LIGHTWEIGHT,
+            NzGlassGovernorMath.evaluateTier(
+                supportsAgsl = false,
+                supportsBlur = false,
+                thermalStatus = 0,
+                avgFrameMs = 8.3f,
+                overrideTier = NzGlassQualityTier.ULTRA,
+            ),
+        )
+
+        // Readability across Clear (0f) -> Default (0.5f) -> Tinted (1f)
+        val clearOverDark = NzGlassGovernorMath.readableContentColor(effectiveBackgroundLuminance = 0.1f, tintLevel = 0.0f, isDarkMode = false)
+        val clearOverLight = NzGlassGovernorMath.readableContentColor(effectiveBackgroundLuminance = 0.9f, tintLevel = 0.0f, isDarkMode = true)
+        assertTrue(clearOverDark.red > 0.8f)
+        assertTrue(clearOverLight.red < 0.2f)
+        assertTrue(NzGlassGovernorMath.glassFillAlpha(0f, isDark = false, isFloatingBar = true) < NzGlassGovernorMath.glassFillAlpha(1f, isDark = false, isFloatingBar = true))
+
+        // Settings persistence defaults to 0.5f (middle) and saves custom slider levels
+        val repo = NzRepository(InMemoryStorage())
+        repo.load()
+        assertEquals(0.5f, repo.snapshot.value.settings.glassTintLevel, 0.001f)
+        assertFalse(repo.snapshot.value.settings.isDarkMode)
+        repo.updateSettings { it.copy(glassTintLevel = 0.82f, glassQualityOverride = "balanced") }
+        assertEquals(0.82f, repo.snapshot.value.settings.glassTintLevel, 0.001f)
+        assertEquals("balanced", repo.snapshot.value.settings.glassQualityOverride)
     }
 }

@@ -233,6 +233,8 @@ data class NzSettings(
     val quizTimerEnabled: Boolean = true,
     val activeThemeId: String = "pearl_daylight",
     val activeAvatarId: String = "av_leaf",
+    val glassTintLevel: Float = 0.5f, // 0f = Clear, 0.5f = balanced default, 1f = Tinted
+    val glassQualityOverride: String = "auto", // auto | ultra | balanced | light
 )
 
 data class NzSnapshot(

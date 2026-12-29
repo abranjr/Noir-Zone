@@ -895,7 +895,9 @@ class NzRepository(
                 .put("animations", snap.settings.animationsEnabled)
                 .put("quizTimer", snap.settings.quizTimerEnabled)
                 .put("themeId", snap.settings.activeThemeId)
-                .put("avatarId", snap.settings.activeAvatarId),
+                .put("avatarId", snap.settings.activeAvatarId)
+                .put("glassTintLevel", snap.settings.glassTintLevel.toDouble())
+                .put("glassQualityOverride", snap.settings.glassQualityOverride),
         )
         obj.put(
             "streak",
@@ -975,6 +977,8 @@ class NzRepository(
             quizTimerEnabled = setObj?.optBoolean("quizTimer", true) ?: true,
             activeThemeId = setObj?.optString("themeId", "pearl_daylight") ?: "pearl_daylight",
             activeAvatarId = setObj?.optString("avatarId", "av_leaf") ?: "av_leaf",
+            glassTintLevel = (setObj?.optDouble("glassTintLevel", 0.5) ?: 0.5).toFloat().coerceIn(0f, 1f),
+            glassQualityOverride = setObj?.optString("glassQualityOverride", "auto") ?: "auto",
         )
 
         val stObj = obj.optJSONObject("streak")
