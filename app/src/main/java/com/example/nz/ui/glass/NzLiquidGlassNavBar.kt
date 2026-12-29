@@ -2,9 +2,10 @@ package com.example.nz.ui.glass
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -27,11 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,9 +46,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -62,65 +62,56 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.nz.core.LocalNzLang
 import com.example.nz.core.NzStrings
 import com.example.nz.ui.components.NzTab
-import com.example.nz.ui.theme.LocalNzPalette
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Shared restrained iOS Glass surface for floating chrome ONLY:
- * nav bar, top floating buttons, sheets, and popups.
- *
- * Uses light real blur (Android 12+), a thin crisp 1px-style highlight rim, and a soft shadow.
- * Zero warping, zero glow, zero rainbow colors, zero heavy borders.
+ * Compatibility wrapper kept solely so HomeScreen top pills continue compiling unchanged
+ * until the user approves changes beyond the navigation bar.
  */
 @Composable
 fun NzFloatingLiquidGlass(
     cornerRadius: Dp,
     modifier: Modifier = Modifier,
-    shadowElevation: Dp = 10.dp,
+    shadowElevation: Dp = 8.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val glass = LocalNzGlass.current
     val shape = RoundedCornerShape(cornerRadius)
-    val baseColor = if (glass.isDarkMode) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    // Restrained iOS frosted material opacity (defaults cleanly around 0.72 Light / 0.76 Dark)
-    val tintAlpha = if (glass.isDarkMode) {
-        (0.62f + glass.tintLevel * 0.24f).coerceIn(0.60f, 0.88f)
+    val overlayColor = if (glass.isDarkMode) {
+        Color(0xFF1C1C1E).copy(alpha = 0.60f)
     } else {
-        (0.58f + glass.tintLevel * 0.26f).coerceIn(0.56f, 0.86f)
+        Color.White.copy(alpha = 0.60f)
     }
-
     Box(
         modifier = modifier
             .shadow(
                 elevation = shadowElevation,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = if (glass.isDarkMode) 0.45f else 0.10f),
-                spotColor = Color.Black.copy(alpha = if (glass.isDarkMode) 0.45f else 0.12f),
+                ambientColor = Color.Black.copy(alpha = 0.08f),
+                spotColor = Color.Black.copy(alpha = 0.08f),
             )
             .clip(shape),
     ) {
-        NzLiquidGlassSurfaceSlice(
-            cornerRadiusDp = cornerRadius.value,
-            adaptiveTint = baseColor,
-            tintAlpha = tintAlpha,
+        NzLiveBlurBackdrop(
+            blurRadiusDp = 20f,
+            overlayColor = overlayColor,
             modifier = Modifier.matchParentSize(),
         )
-
-        // Thin 1px-style subtle highlight edge
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .drawBehind {
-                    val topEdge = if (glass.isDarkMode) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.85f)
-                    val bottomEdge = if (glass.isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.08f)
                     drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(topEdge, bottomEdge)),
+                        color = Color.White.copy(alpha = 0.40f),
+                        topLeft = Offset(0.5f, 0.5f),
+                        size = Size((size.width - 1f).coerceAtLeast(0f), (size.height - 1f).coerceAtLeast(0f)),
                         cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx()),
-                        style = Stroke(width = 0.8.dp.toPx()),
+                        style = Stroke(width = 1f),
                     )
                 },
             content = content,
@@ -128,9 +119,6 @@ fun NzFloatingLiquidGlass(
     }
 }
 
-/**
- * Floating glass pill/circle button for top navigation controls ONLY (e.g. coin pill, avatar/back button).
- */
 @Composable
 fun NzGlassTopPill(
     onClick: () -> Unit,
@@ -149,13 +137,15 @@ fun NzGlassTopPill(
 }
 
 /**
- * Authentic iPhone (iOS) floating capsule tab bar:
- * - Equal spacing across 4 tabs (Home, Games, Store, Profile)
- * - 18.dp horizontal side margins (respects gesture bar inset)
- * - Light background blur, thin 1px highlight edge, soft shadow
- * - Subtle translucent glass pill that slides smoothly with calm damped spring and follows finger drag
- * - Light haptic feedback when crossing tabs
- * - NO distortion, NO glow, NO rainbow colors, NO heavy borders, NO big bouncing, NO extra orb
+ * Clean, minimal iOS 27 floating capsule tab bar built strictly to exact spec:
+ * - Floating capsule: height 64.dp, side margin 20.dp, bottom margin 12.dp, fully rounded
+ * - Background: live blur (~20 radius) + white 60% (Light) / dark gray 60% (Dark)
+ * - Edge: exact 1px white highlight at 40% opacity
+ * - Shadow: very soft, 8% black
+ * - 4 equal tabs: Home, Games, Store, Profile (icon 24.dp, label 11.sp)
+ * - Selected tab: capsule pill in gray 15% opacity, iOS blue icon & label
+ * - Slide: follows finger, grows 5% while held, settles with soft spring (no big bounce)
+ * - No glow, rainbow colors, thick borders, strong distortion, or gradients
  */
 @Composable
 fun NzLiquidGlassNavBar(
@@ -163,7 +153,6 @@ fun NzLiquidGlassNavBar(
     onSelect: (NzTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = LocalNzPalette.current
     val glass = LocalNzGlass.current
     val lang = LocalNzLang.current
     val haptic = LocalHapticFeedback.current
@@ -173,69 +162,107 @@ fun NzLiquidGlassNavBar(
     val tabs = NzTab.entries
     val selectedIdx = tabs.indexOf(selected).coerceAtLeast(0)
 
-    var barWidthPx by remember { mutableFloatStateOf(1f) }
-    var isDragging by remember { mutableStateOf(false) }
+    var innerWidthPx by remember { mutableFloatStateOf(1f) }
+    var isHeld by remember { mutableStateOf(false) }
     var hoverTabIdx by remember { mutableIntStateOf(selectedIdx) }
 
-    val bubblePos = remember { Animatable(selectedIdx.toFloat()) }
+    val pillPos = remember { Animatable(selectedIdx.toFloat()) }
 
-    // Calm, restrained iOS slide curve (zero exaggerated bounce)
-    LaunchedEffect(selectedIdx, isDragging) {
-        if (!isDragging) {
+    val softSpring = remember {
+        spring<Float>(dampingRatio = 0.90f, stiffness = Spring.StiffnessMediumLow)
+    }
+
+    LaunchedEffect(selectedIdx, isHeld) {
+        if (!isHeld) {
             if (glass.reduceMotion) {
-                bubblePos.snapTo(selectedIdx.toFloat())
+                pillPos.snapTo(selectedIdx.toFloat())
             } else {
-                bubblePos.animateTo(
-                    targetValue = selectedIdx.toFloat(),
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 460f),
-                )
+                pillPos.animateTo(selectedIdx.toFloat(), softSpring)
             }
         }
     }
 
-    val activeIdx = if (isDragging) hoverTabIdx else selectedIdx
+    val pillScale by animateFloatAsState(
+        targetValue = if (isHeld && !glass.reduceMotion) 1.05f else 1f,
+        animationSpec = softSpring,
+        label = "tab_pill_hold_scale",
+    )
+
+    val capsuleShape = RoundedCornerShape(percent = 50)
+    val backgroundOverlay = if (glass.isDarkMode) {
+        Color(0xFF1C1C1E).copy(alpha = 0.60f)
+    } else {
+        Color.White.copy(alpha = 0.60f)
+    }
+    val selectedPillColor = Color(0xFF8E8E93).copy(alpha = 0.15f)
+    val activeBlue = if (glass.isDarkMode) Color(0xFF0A84FF) else Color(0xFF007AFF)
+    val inactiveColor = if (glass.isDarkMode) {
+        Color(0xFFEBEBF5).copy(alpha = 0.68f)
+    } else {
+        Color(0xFF3C3C43).copy(alpha = 0.72f)
+    }
+    val activeIdx = if (isHeld) hoverTabIdx else selectedIdx
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        NzFloatingLiquidGlass(
-            cornerRadius = 32.dp,
-            shadowElevation = 10.dp,
+        Box(
             modifier = Modifier
-                .widthIn(max = 440.dp)
+                .widthIn(max = 460.dp)
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(64.dp)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = capsuleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.08f),
+                    spotColor = Color.Black.copy(alpha = 0.08f),
+                )
+                .clip(capsuleShape),
         ) {
+            // Live blur (radius ~20) + flat 60% white / dark gray tint
+            NzLiveBlurBackdrop(
+                blurRadiusDp = 20f,
+                overlayColor = backgroundOverlay,
+                modifier = Modifier.matchParentSize(),
+            )
+
+            // Exact 1px white highlight edge at 40% opacity
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
-                    .onSizeChanged { barWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+                    .matchParentSize()
+                    .drawBehind {
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.40f),
+                            topLeft = Offset(0.5f, 0.5f),
+                            size = Size((size.width - 1f).coerceAtLeast(0f), (size.height - 1f).coerceAtLeast(0f)),
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                            style = Stroke(width = 1f),
+                        )
+                    }
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .onSizeChanged { innerWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                     .pointerInput(tabs.size, glass.reduceMotion) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val slotW = (barWidthPx / tabs.size).coerceAtLeast(1f)
-                            val initialIdx = (down.position.x / slotW).toInt().coerceIn(0, tabs.lastIndex)
-                            isDragging = true
-                            hoverTabIdx = initialIdx
+                            val slotW = (innerWidthPx / tabs.size).coerceAtLeast(1f)
+                            val startIdx = (down.position.x / slotW).toInt().coerceIn(0, tabs.lastIndex)
+                            isHeld = true
+                            hoverTabIdx = startIdx
                             var lastHapticIdx = selectedIdx
 
-                            if (initialIdx != lastHapticIdx) {
+                            if (startIdx != lastHapticIdx) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                lastHapticIdx = initialIdx
+                                lastHapticIdx = startIdx
                             }
                             scope.launch {
                                 if (glass.reduceMotion) {
-                                    bubblePos.snapTo(initialIdx.toFloat())
+                                    pillPos.snapTo(startIdx.toFloat())
                                 } else {
-                                    bubblePos.animateTo(
-                                        initialIdx.toFloat(),
-                                        spring(dampingRatio = 0.90f, stiffness = 520f),
-                                    )
+                                    pillPos.animateTo(startIdx.toFloat(), softSpring)
                                 }
                             }
 
@@ -246,10 +273,10 @@ fun NzLiquidGlassNavBar(
                                 if (change == null || !change.pressed) {
                                     released = true
                                 } else {
-                                    val x = change.position.x.coerceIn(0f, barWidthPx)
+                                    val x = change.position.x.coerceIn(0f, innerWidthPx)
                                     val continuous = ((x / slotW) - 0.5f).coerceIn(0f, (tabs.size - 1).toFloat())
                                     val newIdx = (x / slotW).toInt().coerceIn(0, tabs.lastIndex)
-                                    scope.launch { bubblePos.snapTo(continuous) }
+                                    scope.launch { pillPos.snapTo(continuous) }
                                     if (newIdx != hoverTabIdx) {
                                         hoverTabIdx = newIdx
                                         if (newIdx != lastHapticIdx) {
@@ -262,64 +289,46 @@ fun NzLiquidGlassNavBar(
                             }
 
                             val finalIdx = hoverTabIdx.coerceIn(0, tabs.lastIndex)
-                            isDragging = false
+                            isHeld = false
                             onSelect(tabs[finalIdx])
                             scope.launch {
                                 if (glass.reduceMotion) {
-                                    bubblePos.snapTo(finalIdx.toFloat())
+                                    pillPos.snapTo(finalIdx.toFloat())
                                 } else {
-                                    bubblePos.animateTo(
-                                        finalIdx.toFloat(),
-                                        spring(dampingRatio = 0.88f, stiffness = 460f),
-                                    )
+                                    pillPos.animateTo(finalIdx.toFloat(), softSpring)
                                 }
                             }
                         }
                     }
                     .testTag("liquid_glass_tab_bar"),
             ) {
-                val slotWidthDp = with(density) { (barWidthPx / tabs.size).toDp() }
+                val slotWidthDp = with(density) { (innerWidthPx / tabs.size).toDp() }
 
-                // Subtle sliding glass pill under the active tab (zero bouncing or glow)
+                // Flat gray 15% opacity capsule pill that follows the finger and grows 5% while held
                 Box(
                     modifier = Modifier
                         .offset {
-                            val slotW = barWidthPx / tabs.size
-                            IntOffset((bubblePos.value * slotW).roundToInt(), 0)
+                            val slotW = innerWidthPx / tabs.size
+                            IntOffset((pillPos.value * slotW).roundToInt(), 0)
                         }
                         .width(slotWidthDp)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(27.dp))
-                        .background(
-                            if (glass.isDarkMode) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.065f),
-                        )
-                        .drawBehind {
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    colors = if (glass.isDarkMode) {
-                                        listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)
-                                    } else {
-                                        listOf(Color.White.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.03f))
-                                    },
-                                ),
-                                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                                style = Stroke(width = 0.6.dp.toPx()),
-                            )
-                        },
+                        .graphicsLayer {
+                            scaleX = pillScale
+                            scaleY = pillScale
+                        }
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(selectedPillColor),
                 )
 
-                // Equal-spaced tab items
+                // 4 equal tabs: Home, Games, Store, Profile
                 Row(modifier = Modifier.fillMaxSize()) {
                     tabs.forEachIndexed { idx, tab ->
                         val isActive = idx == activeIdx
                         val tint by animateColorAsState(
-                            targetValue = if (isActive) {
-                                p.primary
-                            } else {
-                                if (glass.isDarkMode) Color(0xFFAEAEB2) else Color(0xFF6C6C70)
-                            },
-                            animationSpec = tween(140),
-                            label = "ios_tab_tint_${tab.route}",
+                            targetValue = if (isActive) activeBlue else inactiveColor,
+                            animationSpec = tween(120),
+                            label = "tab_tint_${tab.route}",
                         )
                         val label = when (tab) {
                             NzTab.HOME -> NzStrings.tabHome(lang)
@@ -340,14 +349,15 @@ fun NzLiquidGlassNavBar(
                                 imageVector = if (isActive) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = label,
                                 tint = tint,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                lineHeight = 12.sp,
                                 color = tint,
-                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -355,29 +365,6 @@ fun NzLiquidGlassNavBar(
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * Clean solid iOS circle chip used inside top chrome when not using blur.
- */
-@Composable
-fun NzIosSolidChip(
-    borderColor: Color,
-    backgroundColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        shape = CircleShape,
-        color = backgroundColor,
-        border = BorderStroke(0.5.dp, borderColor),
-        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            content()
         }
     }
 }

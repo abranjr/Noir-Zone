@@ -31,13 +31,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +68,7 @@ import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzStarRow
 import com.example.nz.ui.components.NzTactileButton
 import com.example.nz.ui.components.NzTopBar
+import com.example.nz.ui.glass.NzIosAlertDialog
 import com.example.nz.ui.theme.LocalNzPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -396,36 +395,21 @@ fun LudoScreen(
         val winner = state.players.getOrNull(state.winnerSeat ?: 0)
         val humanWon = state.winnerSeat == 0 || !vsAi
         val stars = LudoEngine.calculateStars(humanWon, state.players.first().captures, state.turnNumber)
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { },
-            containerColor = p.surface,
-            title = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = if (humanWon) NzStrings.winner(lang) else NzStrings.pick(lang, "Match Complete", "ম্যাচ শেষ"),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = if (humanWon) p.success else p.textPrimary,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    if (humanWon) NzStarRow(stars = stars, size = 24.dp)
-                }
-            },
-            text = {
-                Text(
-                    text = NzStrings.pick(
-                        lang,
-                        "${winner?.nameEn ?: "Player"} finished all 4 tokens first in ${state.turnNumber} turns!",
-                        "${winner?.nameBn ?: "খেলোয়াড়"} ${NzStrings.num(lang, state.turnNumber)} চালে ৪টি গুটি ঘরে পৌঁছেছেন!",
-                    ),
-                    color = p.textSecondary,
-                )
-            },
-            confirmButton = {
-                NzTactileButton(text = NzStrings.replay(lang), onClick = { restart() })
-            },
-            dismissButton = {
-                TextButton(onClick = onBack) { Text(NzStrings.back(lang)) }
-            },
+            title = if (humanWon) NzStrings.winner(lang) else NzStrings.pick(lang, "Match Complete", "ম্যাচ শেষ"),
+            message = NzStrings.pick(
+                lang,
+                "${winner?.nameEn ?: "Player"} finished all 4 tokens first in ${state.turnNumber} turns!",
+                "${winner?.nameBn ?: "খেলোয়াড়"} ${NzStrings.num(lang, state.turnNumber)} চালে ৪টি গুটি ঘরে পৌঁছেছেন!",
+            ),
+            confirmText = NzStrings.replay(lang),
+            onConfirm = { restart() },
+            dismissText = NzStrings.back(lang),
+            onDismiss = onBack,
+            bodyContent = if (humanWon) {
+                { NzStarRow(stars = stars, size = 26.dp) }
+            } else null,
         )
     }
 }

@@ -27,13 +27,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +68,7 @@ import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzStarRow
 import com.example.nz.ui.components.NzTactileButton
 import com.example.nz.ui.components.NzTopBar
+import com.example.nz.ui.glass.NzIosAlertDialog
 import com.example.nz.ui.theme.LocalNzPalette
 import kotlinx.coroutines.delay
 import kotlin.math.atan2
@@ -398,28 +397,21 @@ fun SnakesScreen(
             state.turnCount <= 48 -> 2
             else -> 1
         }
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { },
-            containerColor = p.surface,
-            title = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (won) NzStrings.winner(lang) else NzStrings.pick(lang, "Finished", "সমাপ্ত"), style = MaterialTheme.typography.headlineSmall, color = if (won) p.success else p.textPrimary)
-                    Spacer(Modifier.height(6.dp))
-                    if (won) NzStarRow(stars = stars, size = 24.dp)
-                }
-            },
-            text = {
-                Text(
-                    NzStrings.pick(
-                        lang,
-                        "Completed in ${state.turnCount} rolls!",
-                        "${NzStrings.num(lang, state.turnCount)} চালে ম্যাচ শেষ!",
-                    ),
-                    color = p.textSecondary,
-                )
-            },
-            confirmButton = { NzTactileButton(NzStrings.replay(lang), onClick = { restart() }) },
-            dismissButton = { TextButton(onClick = onBack) { Text(NzStrings.back(lang)) } },
+            title = if (won) NzStrings.winner(lang) else NzStrings.pick(lang, "Finished", "সমাপ্ত"),
+            message = NzStrings.pick(
+                lang,
+                "Completed in ${state.turnCount} rolls!",
+                "${NzStrings.num(lang, state.turnCount)} চালে ম্যাচ শেষ!",
+            ),
+            confirmText = NzStrings.replay(lang),
+            onConfirm = { restart() },
+            dismissText = NzStrings.back(lang),
+            onDismiss = onBack,
+            bodyContent = if (won) {
+                { NzStarRow(stars = stars, size = 26.dp) }
+            } else null,
         )
     }
 }

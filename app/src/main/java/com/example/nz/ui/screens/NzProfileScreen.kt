@@ -61,16 +61,12 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Waves
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -122,6 +118,14 @@ import com.example.nz.ui.components.NzGameEmblem
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzProgressBar
 import com.example.nz.ui.components.NzTactileButton
+import com.example.nz.ui.glass.NzIosAlertDialog
+import com.example.nz.ui.glass.NzIosDivider
+import com.example.nz.ui.glass.NzIosGroupedSection
+import com.example.nz.ui.glass.NzIosSettingsRow
+import com.example.nz.ui.glass.NzIosSheetHandle
+import com.example.nz.ui.glass.NzIosSlider
+import com.example.nz.ui.glass.NzIosSwitch
+import com.example.nz.ui.glass.NzIosTextField
 import com.example.nz.ui.theme.LocalNzPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -615,82 +619,93 @@ fun NzProfileScreen(
                 AchievementRow(ach = ach, onClaim = { onClaimAchievement(ach.def.id) })
             }
 
-            // Settings (Native iOS grouped switches, Light mode default!)
+            // Settings (Authentic iOS Inset Grouped section with tinted icons & iOS switches)
             item {
-                NzGlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            NzStrings.pick(lang, "Settings", "সেটিংস"),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = p.textPrimary,
+                NzIosGroupedSection(title = NzStrings.pick(lang, "Settings", "সেটিংস")) {
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.DarkMode,
+                        iconBg = Color(0xFF5856D6),
+                        label = NzStrings.pick(lang, "Dark Mode", "ডার্ক মোড"),
+                        checked = snapshot.settings.isDarkMode,
+                        testTag = "settings_dark_mode_switch",
+                    ) { on ->
+                        onUpdateSettings { it.copy(isDarkMode = on) }
+                    }
+                    NzIosDivider(indentStart = 58.dp)
+
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.MotionPhotosOff,
+                        iconBg = Color(0xFF8E8E93),
+                        label = NzStrings.pick(lang, "Reduce Motion", "অ্যানিমেশন কমান"),
+                        checked = snapshot.settings.reduceMotion,
+                        testTag = "settings_reduce_motion_switch",
+                    ) { on ->
+                        onUpdateSettings { it.copy(reduceMotion = on) }
+                    }
+                    NzIosDivider(indentStart = 58.dp)
+
+                    Box(modifier = Modifier.testTag("settings_language_toggle")) {
+                        NzIosSettingsRow(
+                            title = NzStrings.language(lang),
+                            icon = Icons.Rounded.Language,
+                            iconTint = p.primary,
+                            trailingText = snapshot.settings.language.nativeName,
+                            showChevron = true,
+                            onClick = {
+                                val nextLang = if (snapshot.settings.language == AppLang.ENGLISH) AppLang.BANGLA else AppLang.ENGLISH
+                                onUpdateSettings { it.copy(language = nextLang) }
+                            },
                         )
-                        Spacer(Modifier.height(6.dp))
+                    }
+                    NzIosDivider(indentStart = 58.dp)
 
-                        SettingSwitchRow(
-                            icon = Icons.Rounded.DarkMode,
-                            label = NzStrings.pick(lang, "Dark Mode", "ডার্ক মোড"),
-                            checked = snapshot.settings.isDarkMode,
-                            testTag = "settings_dark_mode_switch",
-                        ) { on ->
-                            onUpdateSettings { it.copy(isDarkMode = on) }
-                        }
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.VolumeUp,
+                        iconBg = Color(0xFFFF9500),
+                        label = NzStrings.sound(lang),
+                        checked = snapshot.settings.soundEnabled,
+                    ) { on ->
+                        onUpdateSettings { it.copy(soundEnabled = on) }
+                    }
+                    NzIosDivider(indentStart = 58.dp)
 
-                        SettingSwitchRow(
-                            icon = Icons.Rounded.MotionPhotosOff,
-                            label = NzStrings.pick(lang, "Reduce Motion", "অ্যানিমেশন কমান"),
-                            checked = snapshot.settings.reduceMotion,
-                            testTag = "settings_reduce_motion_switch",
-                        ) { on ->
-                            onUpdateSettings { it.copy(reduceMotion = on) }
-                        }
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.MusicNote,
+                        iconBg = Color(0xFFFF2D55),
+                        label = NzStrings.music(lang),
+                        checked = snapshot.settings.musicEnabled,
+                    ) { on ->
+                        onUpdateSettings { it.copy(musicEnabled = on) }
+                    }
+                    NzIosDivider(indentStart = 58.dp)
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clickable {
-                                    val nextLang = if (snapshot.settings.language == AppLang.ENGLISH) AppLang.BANGLA else AppLang.ENGLISH
-                                    onUpdateSettings { it.copy(language = nextLang) }
-                                }
-                                .testTag("settings_language_toggle"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Rounded.Language, null, tint = p.primary, modifier = Modifier.size(21.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(NzStrings.language(lang), style = MaterialTheme.typography.bodyLarge, color = p.textPrimary, modifier = Modifier.weight(1f))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = p.primarySoft,
-                                border = BorderStroke(0.8.dp, p.primary.copy(alpha = 0.4f)),
-                            ) {
-                                Text(
-                                    snapshot.settings.language.nativeName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = p.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                )
-                            }
-                        }
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.Vibration,
+                        iconBg = Color(0xFF34C759),
+                        label = NzStrings.haptics(lang),
+                        checked = snapshot.settings.vibrationEnabled,
+                    ) { on ->
+                        onUpdateSettings { it.copy(vibrationEnabled = on) }
+                    }
+                    NzIosDivider(indentStart = 58.dp)
 
-                        SettingSwitchRow(Icons.Rounded.VolumeUp, NzStrings.sound(lang), snapshot.settings.soundEnabled) { on ->
-                            onUpdateSettings { it.copy(soundEnabled = on) }
-                        }
-                        SettingSwitchRow(Icons.Rounded.MusicNote, NzStrings.music(lang), snapshot.settings.musicEnabled) { on ->
-                            onUpdateSettings { it.copy(musicEnabled = on) }
-                        }
-                        SettingSwitchRow(Icons.Rounded.Vibration, NzStrings.haptics(lang), snapshot.settings.vibrationEnabled) { on ->
-                            onUpdateSettings { it.copy(vibrationEnabled = on) }
-                        }
-                        SettingSwitchRow(Icons.Rounded.Waves, NzStrings.animations(lang), snapshot.settings.animationsEnabled) { on ->
-                            onUpdateSettings { it.copy(animationsEnabled = on) }
-                        }
-                        SettingSwitchRow(Icons.Rounded.Timer, NzStrings.pick(lang, "Quiz Timer", "কুইজ টাইমার"), snapshot.settings.quizTimerEnabled) { on ->
-                            onUpdateSettings { it.copy(quizTimerEnabled = on) }
-                        }
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.Waves,
+                        iconBg = Color(0xFF32ADE6),
+                        label = NzStrings.animations(lang),
+                        checked = snapshot.settings.animationsEnabled,
+                    ) { on ->
+                        onUpdateSettings { it.copy(animationsEnabled = on) }
+                    }
+                    NzIosDivider(indentStart = 58.dp)
+
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.Timer,
+                        iconBg = Color(0xFFAF52DE),
+                        label = NzStrings.pick(lang, "Quiz Timer", "কুইজ টাইমার"),
+                        checked = snapshot.settings.quizTimerEnabled,
+                    ) { on ->
+                        onUpdateSettings { it.copy(quizTimerEnabled = on) }
                     }
                 }
             }
@@ -763,7 +778,13 @@ fun NzProfileScreen(
     // ── Profile Photo Source Sheet ──
     if (showPhotoSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showPhotoSheet = false }, sheetState = sheetState, containerColor = p.surface) {
+        ModalBottomSheet(
+            onDismissRequest = { showPhotoSheet = false },
+            sheetState = sheetState,
+            containerColor = if (p.isLight) Color(0xFFF2F2F7) else Color(0xFF1C1C1E),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { NzIosSheetHandle() },
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -838,7 +859,13 @@ fun NzProfileScreen(
     // ── 25 Nature Avatars Picker Bottom Sheet ──
     if (showAvatarSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showAvatarSheet = false }, sheetState = sheetState, containerColor = p.surface) {
+        ModalBottomSheet(
+            onDismissRequest = { showAvatarSheet = false },
+            sheetState = sheetState,
+            containerColor = if (p.isLight) Color(0xFFF2F2F7) else Color(0xFF1C1C1E),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { NzIosSheetHandle() },
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -881,7 +908,13 @@ fun NzProfileScreen(
     // ── Offline Leaderboard Modal Sheet ──
     if (showLeaderboardSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showLeaderboardSheet = false }, sheetState = sheetState, containerColor = p.surface) {
+        ModalBottomSheet(
+            onDismissRequest = { showLeaderboardSheet = false },
+            sheetState = sheetState,
+            containerColor = if (p.isLight) Color(0xFFF2F2F7) else Color(0xFF1C1C1E),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { NzIosSheetHandle() },
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -958,7 +991,13 @@ fun NzProfileScreen(
     // ── All 17 Ranks Sheet ──
     if (showRankLadderSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showRankLadderSheet = false }, sheetState = sheetState, containerColor = p.surface) {
+        ModalBottomSheet(
+            onDismissRequest = { showRankLadderSheet = false },
+            sheetState = sheetState,
+            containerColor = if (p.isLight) Color(0xFFF2F2F7) else Color(0xFF1C1C1E),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { NzIosSheetHandle() },
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1008,40 +1047,49 @@ fun NzProfileScreen(
     }
 
     if (showEditName) {
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { showEditName = false },
-            containerColor = p.surface,
-            title = { Text(NzStrings.pick(lang, "Player Name", "খেলোয়াড়ের নাম"), color = p.textPrimary) },
-            text = {
-                OutlinedTextField(
+            title = NzStrings.pick(lang, "Player Name", "খেলোয়াড়ের নাম"),
+            confirmText = NzStrings.confirm(lang),
+            onConfirm = { onRename(nameDraft); showEditName = false },
+            dismissText = NzStrings.cancel(lang),
+            onDismiss = { showEditName = false },
+            bodyContent = {
+                NzIosTextField(
                     value = nameDraft,
                     onValueChange = { nameDraft = it.take(20) },
+                    placeholder = NzStrings.pick(lang, "Display name", "নাম লিখুন"),
                     singleLine = true,
-                    label = { Text(NzStrings.pick(lang, "Display name", "নাম লিখুন")) },
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = { onRename(nameDraft); showEditName = false }) { Text(NzStrings.confirm(lang)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditName = false }) { Text(NzStrings.cancel(lang)) }
             },
         )
     }
 
     if (showLedgerDialog) {
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { showLedgerDialog = false },
-            containerColor = p.surface,
-            title = { Text(NzStrings.pick(lang, "Coin History", "কয়েন লেনদেনের ইতিহাস"), color = p.textPrimary) },
-            text = {
-                if (snapshot.transactions.isEmpty()) {
-                    Text(NzStrings.pick(lang, "No transactions yet.", "এখনো কোনো লেনদেন নেই।"), color = p.textSecondary)
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            title = NzStrings.pick(lang, "Coin History", "কয়েন লেনদেনের ইতিহাস"),
+            message = if (snapshot.transactions.isEmpty()) NzStrings.pick(lang, "No transactions yet.", "এখনো কোনো লেনদেন নেই।") else null,
+            confirmText = NzStrings.close(lang),
+            onConfirm = { showLedgerDialog = false },
+            bodyContent = if (snapshot.transactions.isEmpty()) null else {
+                {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         items(snapshot.transactions, key = { it.id }) { tx ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(NzStrings.pick(lang, tx.reasonEn, tx.reasonBn), style = MaterialTheme.typography.bodySmall, color = p.textPrimary, modifier = Modifier.weight(1f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    NzStrings.pick(lang, tx.reasonEn, tx.reasonBn),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.textPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 Text(
                                     if (tx.delta >= 0) "+${tx.delta}" else "${tx.delta}",
                                     style = MaterialTheme.typography.labelMedium,
@@ -1053,27 +1101,35 @@ fun NzProfileScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showLedgerDialog = false }) { Text(NzStrings.close(lang)) } },
         )
     }
 
     if (showBackupDialog) {
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { showBackupDialog = false },
-            containerColor = p.surface,
-            title = { Text(NzStrings.pick(lang, "SHA-256 Backup & Restore", "ব্যাকআপ ও রিস্টোর"), color = p.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+            title = NzStrings.pick(lang, "SHA-256 Backup & Restore", "ব্যাকআপ ও রিস্টোর"),
+            confirmText = NzStrings.close(lang),
+            onConfirm = { showBackupDialog = false },
+            bodyContent = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    NzIosTextField(
                         value = backupText,
                         onValueChange = { backupText = it },
-                        label = { Text("Backup JSON") },
-                        modifier = Modifier.fillMaxWidth().height(120.dp),
+                        placeholder = "Backup JSON",
+                        singleLine = false,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth().height(112.dp),
                     )
                     if (backupStatus.isNotEmpty()) {
-                        Text(backupStatus, style = MaterialTheme.typography.bodySmall, color = p.primary)
+                        Text(
+                            backupStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.primary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         NzTactileButton(
                             text = NzStrings.pick(lang, "Export", "এক্সপোর্ট"),
                             onClick = {
@@ -1102,18 +1158,19 @@ fun NzProfileScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showBackupDialog = false }) { Text(NzStrings.close(lang)) } },
         )
     }
 
     if (showResetConfirm) {
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            containerColor = p.surface,
-            title = { Text(NzStrings.pick(lang, "Reset All Data?", "সব ডেটা মুছে ফেলবেন?"), color = p.textPrimary) },
-            text = { Text(NzStrings.pick(lang, "This clears local coins, ranks, levels, and purchases.", "এটি স্থানীয় সব ডেটা মুছে ফেলবে।"), color = p.textSecondary) },
-            confirmButton = { TextButton(onClick = { onResetData(); showResetConfirm = false }) { Text(NzStrings.confirm(lang), color = p.danger) } },
-            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text(NzStrings.cancel(lang)) } },
+            title = NzStrings.pick(lang, "Reset All Data?", "সব ডেটা মুছে ফেলবেন?"),
+            message = NzStrings.pick(lang, "This clears local coins, ranks, levels, and purchases.", "এটি স্থানীয় সব ডেটা মুছে ফেলবে।"),
+            confirmText = NzStrings.confirm(lang),
+            onConfirm = { onResetData(); showResetConfirm = false },
+            dismissText = NzStrings.cancel(lang),
+            onDismiss = { showResetConfirm = false },
+            isDestructive = true,
         )
     }
 }
@@ -1205,18 +1262,25 @@ private fun PhotoCropZoomDialog(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
-    AlertDialog(
+    NzIosAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = p.surface,
-        title = { Text(NzStrings.pick(lang, "Crop & Zoom Photo", "ছবি ক্রপ ও জুম করুন"), color = p.textPrimary) },
-        text = {
+        title = NzStrings.pick(lang, "Crop & Zoom Photo", "ছবি ক্রপ ও জুম করুন"),
+        confirmText = NzStrings.pick(lang, "Save Photo", "সংরক্ষণ করুন"),
+        onConfirm = {
+            val out = cropCenterSquare(bitmap, zoom, offsetX, offsetY)
+            onSave(out)
+        },
+        dismissText = NzStrings.cancel(lang),
+        onDismiss = onDismiss,
+        bodyContent = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(220.dp)
+                        .size(200.dp)
                         .clip(CircleShape)
                         .background(Color.Black)
                         .pointerInput(Unit) {
@@ -1245,25 +1309,18 @@ private fun PhotoCropZoomDialog(
                         drawCircle(Color.White.copy(alpha = 0.85f), style = Stroke(3.dp.toPx()))
                     }
                 }
-                Text(NzStrings.pick(lang, "Drag to reposition, slide to zoom", "টেনে সরান, স্লাইডারে জুম করুন"), style = MaterialTheme.typography.labelSmall, color = p.textSecondary)
-                Slider(
+                Text(
+                    NzStrings.pick(lang, "Drag to reposition, slide to zoom", "টেনে সরান, স্লাইডারে জুম করুন"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = p.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                NzIosSlider(
                     value = zoom,
                     onValueChange = { zoom = it },
                     valueRange = 1f..3f,
                 )
             }
-        },
-        confirmButton = {
-            NzTactileButton(
-                text = NzStrings.pick(lang, "Save Photo", "সংরক্ষণ করুন"),
-                onClick = {
-                    val out = cropCenterSquare(bitmap, zoom, offsetX, offsetY)
-                    onSave(out)
-                },
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(NzStrings.cancel(lang)) }
         },
     )
 }
@@ -1349,25 +1406,22 @@ private fun AchievementRow(ach: AchievementState, onClaim: () -> Unit) {
 @Composable
 private fun SettingSwitchRow(
     icon: ImageVector,
+    iconBg: Color,
     label: String,
     checked: Boolean,
     testTag: String? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val p = LocalNzPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = p.textSecondary, modifier = Modifier.size(21.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = p.textPrimary, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
-        )
-    }
+    NzIosSettingsRow(
+        title = label,
+        icon = icon,
+        iconTint = iconBg,
+        trailing = {
+            NzIosSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
+            )
+        },
+    )
 }

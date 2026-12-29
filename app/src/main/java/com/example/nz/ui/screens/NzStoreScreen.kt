@@ -71,6 +71,8 @@ import com.example.nz.core.StoreSlot
 import com.example.nz.ui.components.NzCoinPill
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzTactileButton
+import com.example.nz.ui.glass.NzIosAlertDialog
+import com.example.nz.ui.glass.NzIosSearchBar
 import com.example.nz.ui.theme.LocalNzPalette
 import kotlinx.coroutines.launch
 
@@ -157,39 +159,13 @@ fun NzStoreScreen(
                 }
             }
 
-            // Search bar
+            // iOS Search bar
             item {
-                OutlinedTextField(
+                NzIosSearchBar(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            NzStrings.pick(lang, "Search skins, avatars, lifelines...", "স্কিন, অ্যাভাটার, লাইফলাইন খুঁজুন..."),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = p.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = p.textMuted) },
-                    trailingIcon = if (searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = p.textMuted)
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = p.surface,
-                        unfocusedContainerColor = p.surface,
-                        focusedBorderColor = p.primary,
-                        unfocusedBorderColor = p.glassBorder,
-                        focusedTextColor = p.textPrimary,
-                        unfocusedTextColor = p.textPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth().testTag("store_search_input"),
+                    placeholder = NzStrings.pick(lang, "Search skins, avatars, lifelines...", "স্কিন, অ্যাভাটার, লাইফলাইন খুঁজুন..."),
+                    modifier = Modifier.testTag("store_search_input"),
                 )
             }
 
@@ -326,127 +302,95 @@ fun NzStoreScreen(
         }
     }
 
-    // Confirm Buy Dialog
+    // Confirm Buy iOS Dialog
     confirmBuyItem?.let { item ->
         val canAfford = snap.coins >= item.price
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { confirmBuyItem = null },
-            containerColor = p.surface,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ItemPreviewSwatch(item = item, size = 44.dp)
-                    Column {
-                        Text(NzStrings.pick(lang, item.nameEn, item.nameBn), style = MaterialTheme.typography.titleLarge, color = p.textPrimary)
-                        RarityPill(item.rarity)
-                    }
-                }
+            title = NzStrings.pick(lang, item.nameEn, item.nameBn),
+            confirmText = NzStrings.pick(lang, "Buy (${item.price})", "কিনুন (${NzStrings.num(lang, item.price)})"),
+            confirmEnabled = canAfford,
+            onConfirm = {
+                onBuyItem(item.id)
+                confirmBuyItem = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(NzStrings.pick(lang, item.descEn, item.descBn), style = MaterialTheme.typography.bodyMedium, color = p.textSecondary)
-                    Text(
-                        NzStrings.pick(
-                            lang,
-                            if (item.isConsumable) {
-                                "Adds ×${item.packSize} to your inventory for ${item.price} coins."
-                            } else {
-                                "Buy & equip for ${item.price} coins? Skins never affect dice or physics."
-                            },
-                            if (item.isConsumable) {
-                                "${NzStrings.num(lang, item.price)} কয়েনে ×${NzStrings.num(lang, item.packSize)}টি যোগ হবে।"
-                            } else {
-                                "${NzStrings.num(lang, item.price)} কয়েনে কিনে ব্যবহার করবেন?"
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (canAfford) p.textPrimary else p.danger,
-                        fontWeight = if (canAfford) FontWeight.Normal else FontWeight.SemiBold,
-                    )
-                    if (!canAfford) {
-                        Text(
-                            NzStrings.pick(
-                                lang,
-                                "Need ${item.price - snap.coins} more coins. Play games or claim daily missions!",
-                                "আরও ${NzStrings.num(lang, item.price - snap.coins)} কয়েন প্রয়োজন।",
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = p.danger,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                NzTactileButton(
-                    text = NzStrings.pick(lang, "Buy (${item.price})", "কিনুন (${NzStrings.num(lang, item.price)})"),
-                    enabled = canAfford,
-                    onClick = {
-                        onBuyItem(item.id)
-                        confirmBuyItem = null
-                    },
-                    modifier = Modifier.testTag("store_confirm_buy_btn"),
+            dismissText = NzStrings.cancel(lang),
+            bodyContent = {
+                ItemPreviewSwatch(item = item, size = 56.dp)
+                RarityPill(item.rarity)
+                Text(NzStrings.pick(lang, item.descEn, item.descBn), style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
+                Text(
+                    NzStrings.pick(
+                        lang,
+                        if (item.isConsumable) {
+                            "Adds ×${item.packSize} to your inventory for ${item.price} coins."
+                        } else {
+                            "Buy & equip for ${item.price} coins? Skins never affect dice or physics."
+                        },
+                        if (item.isConsumable) {
+                            "${NzStrings.num(lang, item.price)} কয়েনে ×${NzStrings.num(lang, item.packSize)}টি যোগ হবে।"
+                        } else {
+                            "${NzStrings.num(lang, item.price)} কয়েনে কিনে ব্যবহার করবেন?"
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (canAfford) p.textPrimary else p.danger,
                 )
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmBuyItem = null }) { Text(NzStrings.cancel(lang)) }
+                if (!canAfford) {
+                    Text(
+                        NzStrings.pick(lang, "Need ${item.price - snap.coins} more coins.", "আরও ${NzStrings.num(lang, item.price - snap.coins)} কয়েন প্রয়োজন।"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.danger,
+                    )
+                }
             },
         )
     }
 
-    // Preview / Locked requirement dialog
+    // Preview / Locked requirement iOS dialog
     previewItem?.let { item ->
         val owned = item.id in snap.ownedStoreItems
-        AlertDialog(
+        val locked = !owned && (item.isLegendExclusive || item.isRankReward || item.isStreakReward)
+        NzIosAlertDialog(
             onDismissRequest = { previewItem = null },
-            containerColor = p.surface,
-            title = { Text(NzStrings.pick(lang, item.nameEn, item.nameBn), color = p.textPrimary) },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    ItemPreviewSwatch(item = item, size = 84.dp)
-                    RarityPill(item.rarity)
-                    Text(
-                        NzStrings.pick(lang, item.descEn, item.descBn),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.textSecondary,
-                    )
-                    if (!owned && item.unlockHintEn != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = p.surfaceElevated,
-                            border = BorderStroke(0.8.dp, p.glassBorder),
+            title = NzStrings.pick(lang, item.nameEn, item.nameBn),
+            confirmText = when {
+                !locked && !owned -> NzStrings.pick(lang, "Buy (${item.price})", "কিনুন")
+                owned && !item.isConsumable -> NzStrings.equip(lang)
+                else -> NzStrings.close(lang)
+            },
+            onConfirm = {
+                when {
+                    !locked && !owned -> {
+                        previewItem = null
+                        confirmBuyItem = item
+                    }
+                    owned && !item.isConsumable -> {
+                        onEquipItem(item.id)
+                        previewItem = null
+                    }
+                    else -> previewItem = null
+                }
+            },
+            dismissText = if (!locked && !owned || (owned && !item.isConsumable)) NzStrings.close(lang) else null,
+            bodyContent = {
+                ItemPreviewSwatch(item = item, size = 78.dp)
+                RarityPill(item.rarity)
+                Text(NzStrings.pick(lang, item.descEn, item.descBn), style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
+                if (!owned && item.unlockHintEn != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = p.surfaceElevated,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(Icons.Rounded.Lock, null, tint = p.textMuted, modifier = Modifier.size(16.dp))
-                                Text(item.unlockHintEn, style = MaterialTheme.typography.labelMedium, color = p.textPrimary)
-                            }
+                            Icon(Icons.Rounded.Lock, null, tint = p.textMuted, modifier = Modifier.size(14.dp))
+                            Text(item.unlockHintEn, style = MaterialTheme.typography.labelSmall, color = p.textPrimary)
                         }
                     }
-                }
-            },
-            confirmButton = {
-                val locked = !owned && (item.isLegendExclusive || item.isRankReward || item.isStreakReward)
-                if (!locked && !owned) {
-                    NzTactileButton(
-                        text = NzStrings.pick(lang, "Buy (${item.price})", "কিনুন"),
-                        onClick = {
-                            previewItem = null
-                            confirmBuyItem = item
-                        },
-                    )
-                } else {
-                    TextButton(onClick = { previewItem = null }) { Text(NzStrings.close(lang)) }
-                }
-            },
-            dismissButton = {
-                if (owned && !item.isConsumable) {
-                    TextButton(onClick = { onEquipItem(item.id); previewItem = null }) { Text(NzStrings.equip(lang)) }
                 }
             },
         )
@@ -455,92 +399,54 @@ fun NzStoreScreen(
     // Confirm Mystery Box open
     if (confirmMysteryOpen) {
         val price = NzStoreCatalog.byId["spec_mystery"]?.price ?: 150
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { confirmMysteryOpen = false },
-            containerColor = p.surface,
-            title = { Text(NzStrings.pick(lang, "Open Mystery Box?", "মিস্ট্রি বক্স খুলবেন?"), color = p.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        NzStrings.pick(lang, "Spend $price coins for one random reward with transparent odds:", "$price কয়েন খরচ করে একটি পুরস্কার পান:"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.textSecondary,
-                    )
-                    NzStoreCatalog.mysteryBoxOdds.forEach { row ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(row.rarity.labelEn, color = Color(row.rarity.colorHex), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                            Text("${row.percent}% (fallback ${row.fallbackCoins} coins)", color = p.textPrimary, style = MaterialTheme.typography.bodySmall)
-                        }
+            title = NzStrings.pick(lang, "Open Mystery Box?", "মিস্ট্রি বক্স খুলবেন?"),
+            message = NzStrings.pick(lang, "Spend $price coins for one random reward:", "$price কয়েন খরচ করে একটি পুরস্কার পান:"),
+            confirmText = NzStrings.pick(lang, "Open ($price)", "খুলুন ($price)"),
+            confirmEnabled = snap.coins >= price,
+            onConfirm = {
+                confirmMysteryOpen = false
+                scope.launch { mysteryResult = onOpenMysteryBox() }
+            },
+            dismissText = NzStrings.cancel(lang),
+            bodyContent = {
+                NzStoreCatalog.mysteryBoxOdds.forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(row.rarity.labelEn, color = Color(row.rarity.colorHex), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        Text("${row.percent}% (${row.fallbackCoins} coins)", color = p.textPrimary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            },
-            confirmButton = {
-                NzTactileButton(
-                    text = NzStrings.pick(lang, "Open ($price)", "খুলুন ($price)"),
-                    enabled = snap.coins >= price,
-                    onClick = {
-                        confirmMysteryOpen = false
-                        scope.launch {
-                            mysteryResult = onOpenMysteryBox()
-                        }
-                    },
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmMysteryOpen = false }) { Text(NzStrings.cancel(lang)) }
             },
         )
     }
 
     // Mystery Box Result dialog
     mysteryResult?.let { res ->
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { mysteryResult = null },
-            containerColor = p.surface,
-            title = {
-                Text(
-                    NzStrings.pick(lang, "${res.rarity.labelEn} Pull!", "${res.rarity.labelBn} পুরস্কার!"),
-                    color = Color(res.rarity.colorHex),
-                    fontWeight = FontWeight.Bold,
-                )
+            title = NzStrings.pick(lang, "${res.rarity.labelEn} Pull!", "${res.rarity.labelBn} পুরস্কার!"),
+            confirmText = if (res.wonItem != null) NzStrings.equip(lang) else NzStrings.close(lang),
+            onConfirm = {
+                if (res.wonItem != null) onEquipItem(res.wonItem.id)
+                mysteryResult = null
             },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (res.wonItem != null) {
-                        ItemPreviewSwatch(item = res.wonItem, size = 76.dp)
-                        Text(NzStrings.pick(lang, res.wonItem.nameEn, res.wonItem.nameBn), style = MaterialTheme.typography.titleLarge, color = p.textPrimary)
-                        Text(NzStrings.pick(lang, res.wonItem.descEn, res.wonItem.descBn), style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
-                    } else {
-                        Text("🪙", fontSize = 48.sp)
-                        Text("+${res.coinsFallback} coins", style = MaterialTheme.typography.headlineSmall, color = p.goldDeep, fontWeight = FontWeight.Bold)
-                        Text(
-                            NzStrings.pick(lang, "All items of this rarity owned — converted to coins.", "এই স্তরের সব আইটেম আপনার আছে, তাই কয়েন দেওয়া হলো।"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textSecondary,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
+            dismissText = if (res.wonItem != null) NzStrings.close(lang) else null,
+            bodyContent = {
                 if (res.wonItem != null) {
-                    NzTactileButton(
-                        text = NzStrings.equip(lang),
-                        onClick = {
-                            onEquipItem(res.wonItem.id)
-                            mysteryResult = null
-                        },
-                    )
+                    ItemPreviewSwatch(item = res.wonItem, size = 72.dp)
+                    Text(NzStrings.pick(lang, res.wonItem.nameEn, res.wonItem.nameBn), style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                    Text(NzStrings.pick(lang, res.wonItem.descEn, res.wonItem.descBn), style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
                 } else {
-                    NzTactileButton(text = NzStrings.close(lang), onClick = { mysteryResult = null })
+                    Text("🪙", fontSize = 44.sp)
+                    Text("+${res.coinsFallback} coins", style = MaterialTheme.typography.headlineSmall, color = p.goldDeep, fontWeight = FontWeight.Bold)
+                    Text(
+                        NzStrings.pick(lang, "All items owned — converted to coins.", "সব আইটেম আপনার আছে, তাই কয়েন দেওয়া হলো।"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textSecondary,
+                    )
                 }
             },
-            dismissButton = if (res.wonItem != null) {
-                { TextButton(onClick = { mysteryResult = null }) { Text(NzStrings.close(lang)) } }
-            } else null,
         )
     }
 }

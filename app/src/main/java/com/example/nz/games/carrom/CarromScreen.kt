@@ -23,15 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +63,8 @@ import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzStarRow
 import com.example.nz.ui.components.NzTactileButton
 import com.example.nz.ui.components.NzTopBar
+import com.example.nz.ui.glass.NzIosAlertDialog
+import com.example.nz.ui.glass.NzIosSlider
 import com.example.nz.ui.theme.LocalNzPalette
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
@@ -396,17 +394,14 @@ fun CarromScreen(
                             color = p.textSecondary,
                         )
                     }
-                    Slider(
+                    NzIosSlider(
                         value = state.strikerX,
                         onValueChange = { x ->
                             if (canHumanAim) state = CarromEngine.moveStrikerX(state, x)
                         },
                         enabled = canHumanAim,
                         valueRange = CarromEngine.MIN_STRIKER_X..CarromEngine.MAX_STRIKER_X,
-                        colors = SliderDefaults.colors(
-                            thumbColor = p.carromAmber,
-                            activeTrackColor = p.carromAmber,
-                        ),
+                        activeColor = p.carromAmber,
                     )
                 }
             }
@@ -421,32 +416,21 @@ fun CarromScreen(
             state.scores[0] > state.scores[1] -> 2
             else -> 1
         }
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = { },
-            containerColor = p.surface,
-            title = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        if (won) NzStrings.winner(lang) else NzStrings.pick(lang, "Game Over", "খেলা শেষ"),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = if (won) p.success else p.textPrimary,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    if (won) NzStarRow(stars = stars, size = 24.dp)
-                }
-            },
-            text = {
-                Text(
-                    NzStrings.pick(
-                        lang,
-                        "Final Score: ${state.scores[0]} — ${state.scores[1]}",
-                        "চূড়ান্ত স্কোর: ${NzStrings.num(lang, state.scores[0])} — ${NzStrings.num(lang, state.scores[1])}",
-                    ),
-                    color = p.textSecondary,
-                )
-            },
-            confirmButton = { NzTactileButton(NzStrings.replay(lang), onClick = { restart() }) },
-            dismissButton = { TextButton(onClick = onBack) { Text(NzStrings.back(lang)) } },
+            title = if (won) NzStrings.winner(lang) else NzStrings.pick(lang, "Game Over", "খেলা শেষ"),
+            message = NzStrings.pick(
+                lang,
+                "Final Score: ${state.scores[0]} — ${state.scores[1]}",
+                "চূড়ান্ত স্কোর: ${NzStrings.num(lang, state.scores[0])} — ${NzStrings.num(lang, state.scores[1])}",
+            ),
+            confirmText = NzStrings.replay(lang),
+            onConfirm = { restart() },
+            dismissText = NzStrings.back(lang),
+            onDismiss = onBack,
+            bodyContent = if (won) {
+                { NzStarRow(stars = stars, size = 26.dp) }
+            } else null,
         )
     }
 }

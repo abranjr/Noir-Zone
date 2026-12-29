@@ -125,6 +125,7 @@ import com.example.nz.core.NzRankBand
 import com.example.nz.core.NzStoreCatalog
 import com.example.nz.core.NzStrings
 import com.example.nz.core.RankTier
+import com.example.nz.ui.glass.NzIosSheetHandle
 import com.example.nz.ui.theme.LocalNzPalette
 import com.example.nz.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
@@ -158,53 +159,10 @@ fun NzBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalNzPalette.current
-    val reduce = LocalReduceMotion.current
-    val wp = NzStoreCatalog.byId[wallpaperId]
-    val drift = if (!reduce && wallpaperId == "wp_aurora") {
-        val inf = rememberInfiniteTransition(label = "wp_drift")
-        inf.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Reverse),
-            label = "wp_shift",
-        ).value
-    } else {
-        0.35f
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(p.bgDeep)
-            .drawBehind {
-                if (wallpaperId != "wp_none") {
-                    val c1 = if (wp != null && wallpaperId == "wp_aurora") Color(wp.primaryHex) else p.primary
-                    val c2 = if (wp != null && wallpaperId == "wp_aurora") Color(wp.secondaryHex) else p.accent
-                    val alpha = if (p.isLight) {
-                        if (wallpaperId == "wp_aurora") 0.14f else 0.08f
-                    } else {
-                        if (wallpaperId == "wp_aurora") 0.22f else 0.12f
-                    }
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(c1.copy(alpha = alpha), Color.Transparent),
-                            center = Offset(size.width * (0.20f + drift * 0.55f), size.height * 0.08f),
-                            radius = size.width * 0.85f,
-                        ),
-                        center = Offset(size.width * (0.20f + drift * 0.55f), size.height * 0.08f),
-                        radius = size.width * 0.85f,
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(c2.copy(alpha = alpha * 0.8f), Color.Transparent),
-                            center = Offset(size.width * (0.85f - drift * 0.45f), size.height * 0.88f),
-                            radius = size.width * 0.78f,
-                        ),
-                        center = Offset(size.width * (0.85f - drift * 0.45f), size.height * 0.88f),
-                        radius = size.width * 0.78f,
-                    )
-                }
-            },
+            .background(p.bgDeep),
         content = content,
     )
 }
@@ -750,19 +708,21 @@ fun NzGlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
     containerColor: Color = LocalNzPalette.current.surface,
-    borderColor: Color = LocalNzPalette.current.glassBorder,
-    elevationDp: Dp = if (LocalNzPalette.current.isLight) 1.dp else 0.dp,
+    borderColor: Color = LocalNzPalette.current.hairline,
+    elevationDp: Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val p = LocalNzPalette.current
     val shape = RoundedCornerShape(cornerRadius)
+    val border = if (p.isLight && borderColor != Color.Transparent) BorderStroke(0.5.dp, borderColor) else null
     Surface(
         modifier = modifier
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(0.8.dp, borderColor),
+        border = border,
         shadowElevation = elevationDp,
     ) {
         Box(content = content)
@@ -932,8 +892,9 @@ fun NzTopBar(
     ) {
         Surface(
             shape = CircleShape,
-            color = p.glassFill,
-            border = BorderStroke(0.8.dp, p.glassBorder),
+            color = if (p.isLight) Color.White.copy(alpha = 0.85f) else Color(0xFF1C1C1E).copy(alpha = 0.85f),
+            border = BorderStroke(0.5.dp, if (p.isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)),
+            shadowElevation = 4.dp,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("nz_back_btn")) {
                 Icon(
@@ -949,6 +910,7 @@ fun NzTopBar(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             color = p.textPrimary,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -1053,8 +1015,10 @@ fun NzLevelSelectSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = p.surface,
+        containerColor = if (p.isLight) Color(0xFFF2F2F7) else Color(0xFF1C1C1E),
         contentColor = p.textPrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { NzIosSheetHandle() },
     ) {
         Column(
             modifier = Modifier

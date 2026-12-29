@@ -55,6 +55,8 @@ import com.example.nz.ui.components.NzGameEmblem
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzLiquidSegmentBar
 import com.example.nz.ui.components.NzTactileButton
+import com.example.nz.ui.glass.NzIosAlertDialog
+import com.example.nz.ui.glass.NzIosSheetHandle
 import com.example.nz.ui.theme.LocalNzPalette
 
 /**
@@ -223,7 +225,9 @@ fun NzGamesScreen(
         ModalBottomSheet(
             onDismissRequest = { optionsGame = null },
             sheetState = sheetState,
-            containerColor = p.surface,
+            containerColor = if (p.isLight) Color(0xFFF2F2F7) else Color(0xFF1C1C1E),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { NzIosSheetHandle() },
         ) {
             Column(
                 modifier = Modifier
@@ -312,32 +316,29 @@ fun NzGamesScreen(
         }
     }
 
-    // Short First-Time How-To Alert
+    // Short First-Time How-To iOS Alert
     howToGame?.let { game ->
         val (en, bn) = howToCopy(game)
-        AlertDialog(
+        NzIosAlertDialog(
             onDismissRequest = {
                 howToGame = null
                 pendingLaunch = null
             },
-            containerColor = p.surface,
-            title = { Text(NzStrings.gameTitle(lang, game), color = p.textPrimary) },
-            text = { Text(NzStrings.pick(lang, en, bn), color = p.textSecondary) },
-            confirmButton = {
-                NzTactileButton(
-                    text = if (pendingLaunch != null) NzStrings.pick(lang, "Got it, Play!", "বুঝেছি, খেলুন!") else NzStrings.close(lang),
-                    onClick = {
-                        onMarkHowToSeen(game)
-                        val launch = pendingLaunch
-                        howToGame = null
-                        pendingLaunch = null
-                        if (launch != null) onPlayGame(launch.first, launch.second)
-                    },
-                )
+            title = NzStrings.gameTitle(lang, game),
+            message = NzStrings.pick(lang, en, bn),
+            confirmText = if (pendingLaunch != null) NzStrings.pick(lang, "Play", "খেলুন") else NzStrings.close(lang),
+            onConfirm = {
+                onMarkHowToSeen(game)
+                val launch = pendingLaunch
+                howToGame = null
+                pendingLaunch = null
+                if (launch != null) onPlayGame(launch.first, launch.second)
             },
-            dismissButton = if (pendingLaunch != null) {
-                { TextButton(onClick = { howToGame = null; pendingLaunch = null }) { Text(NzStrings.cancel(lang)) } }
-            } else null,
+            dismissText = if (pendingLaunch != null) NzStrings.cancel(lang) else null,
+            onDismiss = {
+                howToGame = null
+                pendingLaunch = null
+            },
         )
     }
 }

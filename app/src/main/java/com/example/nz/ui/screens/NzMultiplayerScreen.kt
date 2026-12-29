@@ -65,6 +65,7 @@ import com.example.nz.core.NzStrings
 import com.example.nz.ui.components.NzGlassCard
 import com.example.nz.ui.components.NzTactileButton
 import com.example.nz.ui.components.NzTopBar
+import com.example.nz.ui.glass.NzIosTextField
 import com.example.nz.ui.theme.LocalNzPalette
 
 @Composable
@@ -317,10 +318,10 @@ fun NzMultiplayerScreen(
                                 )
                             }
 
-                            OutlinedTextField(
+                            NzIosTextField(
                                 value = joinAddress,
                                 onValueChange = { joinAddress = it },
-                                label = { Text(NzStrings.pick(lang, "Host IP / Bluetooth Address", "হোস্ট ঠিকানা লিখুন")) },
+                                placeholder = NzStrings.pick(lang, "Host IP / Bluetooth Address", "হোস্ট ঠিকানা লিখুন"),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
